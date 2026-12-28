@@ -45,7 +45,9 @@ flowchart LR
 ## Project structure
 ```
 ferret/
-├── README.md  CONTRIBUTING.md  SECURITY.md  LICENSE
+├── README.md  CHANGELOG.md  CONTRIBUTING.md  CODE_OF_CONDUCT.md
+├── SECURITY.md  SUPPORT.md
+├── LICENSE  COPYRIGHT.md  TRADEMARKS.md  THIRD_PARTY.md
 ├── Cargo.toml  justfile
 ├── crates/
 │   ├── ferret-core/     # index/ search/ ops/ journal/
@@ -61,8 +63,8 @@ ferret/
 ├── plugins/example/
 ├── tests/               # end-to-end
 ├── site/                # landing page and changelog page, published by site.yml
-├── docs/                # architecture, plugins, releasing, status
-└── .github/workflows/   # ci.yml, site.yml
+├── docs/                # architecture, development, plugins, releasing, status
+└── .github/             # workflows, issue and pull request templates
 ```
 
 ## Rules
@@ -79,7 +81,7 @@ ferret/
 - **Building the interface:** `tauri.conf.json` names the folder `ui` for its build commands. Without it Tauri takes the first `package.json` it finds, which can be the one of the website. `just build` also checks that the app holds the interface that was just made.
 - **Disk map:** the latest map is kept in `map.json` and shown at once. `DiskMap::refreshed` then asks the change history of macOS which folders changed and measures only those. Other disks have no such history; their map shows its date and can be measured again. A file with several names (hard links) counts in equal shares, so that any part can be measured without the rest.
 - **Libraries:** the insides of apps and of Photos, Music, TV, iMovie and similar libraries are not indexed (`files::is_sealed`). Their apps manage and change them all the time. The library itself is found by name.
-- **Calculator:** `ferret-core` has its own. The common crate for this, `evalexpr`, is AGPL.
+- **Calculator:** `ferret-core` has its own. The common crate for this, `evalexpr`, is AGPL, which adds terms that Ferret does not have.
 - **Types:** `cargo test` writes `ui/src/bindings` from the Rust types with `ts-rs`. A UI test checks that both sides know the same commands.
 - **Copies:** data goes to a hidden partial file beside the target, is compared with `blake3`, then renamed. The journal is written before each step, so `recover` can finish or remove what a crash left.
 - **Cleanup suggestions:** each rule sets `suggest_after_days`. `ferret-clean` ticks an item only when it is that old, its app is closed, its project is idle and it holds no documents. The note beside each item gives the reason.
@@ -98,4 +100,4 @@ ferret/
 - **Shortcuts:** App Intents exist only in Swift. `ferret-macos/build.rs` compiles `swift/Intents.swift` and makes the description that macOS reads from the app. Without Xcode the build goes on, prints a warning and leaves these actions out.
 - **Onboarding:** the default search folders are the whole home folder and iCloud Drive. macOS has no way for an app to give itself Full Disk Access or to free ⌘Space, so Ferret opens the right page and watches for the change. The guide pictures in `ui/src/guide` are from macOS 27.
 - **TypeScript 6:** `typescript-eslint` does not support version 7 yet.
-- **Licenses:** all dependencies allow use in an MIT app. `nucleo` and a few small dependencies (`cssparser`, `selectors`, `dtoa-short`, `option-ext`) are MPL-2.0 and used unchanged. The bundled fonts Inter and Instrument Sans are under the SIL Open Font License 1.1. ClamAV (GPL) is a separate program that the user installs. The website, which is not part of the app, uses GSAP under its own free license.
+- **Licenses:** Ferret is GPL-3.0-only, and all dependencies allow use in such an app. The example plugin is MIT, so its code can be copied into any plugin. `nucleo` and a few small dependencies (`cssparser`, `selectors`, `dtoa-short`, `option-ext`) are MPL-2.0 and used unchanged. The bundled fonts Inter and Instrument Sans are under the SIL Open Font License 1.1. ClamAV (GPL) is a separate program that the user installs. The website, which is not part of the app, uses GSAP under its own free license.
