@@ -1,0 +1,21 @@
+id = "org.ferret.text-tools"
+name = "Text Tools"
+version = "0.1.0"
+api = 1
+description = "Counts words in typed text or in a file from Documents, and changes letter case."
+wasm = "plugin.wasm"
+
+[[command]]
+name = "count"
+title = "Count words"
+keyword = "wc"
+
+[[command]]
+name = "case"
+title = "Change letter case"
+keyword = "case"
+
+[[permission]]
+kind = "read_files"
+folders = ["~/Documents"]
+reason = "To count the words of a text file you name, such as “wc ~/Documents/essay.txt”."

@@ -1,0 +1,54 @@
+# Each rule needs an id, a reason people can understand, and a test in
+# crates/ferret-clean/tests/rules.rs.
+#
+# `suggest_after_days` ticks an item for the user once nothing in it was used for that
+# many days. Leave it out for data that cannot be created again. Items with documents,
+# items of open apps (`apps`, or an item named like the app) and projects without one
+# of the `restore_from` files are never ticked.
+
+[[rule]]
+id = "user-caches"
+name = "App caches"
+category = "caches"
+reason = "Temporary data apps keep to work faster. Apps create it again when needed."
+path = "~/Library/Caches"
+include = ["*"]
+# Apple services manage these themselves, and some are protected by macOS.
+exclude = ["com.apple.*", "CloudKit", "FamilyCircle", "Homebrew", "pip", "Yarn", "ms-playwright", "go-build"]
+suggest_after_days = 14
+
+[[rule]]
+id = "homebrew-cache"
+name = "Homebrew downloads"
+category = "caches"
+reason = "Installers Homebrew already used. It downloads them again when needed."
+path = "~/Library/Caches/Homebrew"
+include = ["downloads", "Cask", "api"]
+suggest_after_days = 0
+
+[[rule]]
+id = "package-caches"
+name = "Package manager caches"
+category = "developer"
+reason = "Downloaded packages for pip, Yarn, Go and browser tests. The next install may need the internet and take longer."
+path = "~/Library/Caches"
+include = ["pip", "Yarn", "go-build", "ms-playwright"]
+suggest_after_days = 60
+
+[[rule]]
+id = "npm-cache"
+name = "npm cache"
+category = "developer"
+reason = "Packages npm keeps to avoid downloading them twice."
+path = "~/.npm"
+include = ["_cacache", "_logs", "_npx"]
+suggest_after_days = 60
+
+[[rule]]
+id = "cargo-cache"
+name = "Cargo downloads"
+category = "developer"
+reason = "Downloaded Rust crates and their unpacked sources. Cargo downloads them again when needed."
+path = "~/.cargo/registry"
+include = ["cache", "src"]
+suggest_after_days = 60

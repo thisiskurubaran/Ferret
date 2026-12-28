@@ -1,0 +1,33 @@
+[package]
+name = "ferret"
+description = "Ferret desktop app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+ferret-core.workspace = true
+ferret-clean.workspace = true
+ferret-ai.workspace = true
+ferret-plugins.workspace = true
+ferret-macos.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+ts-rs.workspace = true
+parking_lot.workspace = true
+tracing.workspace = true
+tracing-subscriber = "0.3"
+tauri = { version = "2", features = ["tray-icon", "macos-private-api", "image-png"] }
+rayon.workspace = true
+tauri-plugin-dialog = "2"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-single-instance = "2"
+drag = "2"
+
+[lints]
+workspace = true

@@ -1,0 +1,44 @@
+[package]
+name = "ferret-macos"
+description = "Safe wrappers around the macOS APIs Ferret needs. The only crate with unsafe code."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+# Lets the app's build script ask where the description for Shortcuts is.
+links = "FerretIntents"
+
+[lints]
+workspace = true
+
+[dependencies]
+tracing.workspace = true
+ferret-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+ts-rs.workspace = true
+plist.workspace = true
+libc = "0.2"
+block2 = "0.6"
+dispatch2 = "0.3"
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-app-kit = "0.3"
+objc2-core-foundation = "0.3"
+objc2-core-graphics = "0.3"
+objc2-core-text = "0.3"
+objc2-application-services = "0.3"
+objc2-core-services = "0.3"
+objc2-image-io = "0.3"
+objc2-io-kit = "0.3"
+objc2-pdf-kit = "0.3"
+objc2-user-notifications = "0.3"
+objc2-vision = "0.3"
+objc2-quick-look-thumbnailing = "0.3"
+objc2-quick-look-ui = "0.3"
+objc2-service-management = "0.3"
+objc2-uniform-type-identifiers = "0.3"
+
+[dev-dependencies]
+tempfile.workspace = true

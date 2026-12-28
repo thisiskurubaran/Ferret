@@ -1,0 +1,43 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "src-tauri", "tests"]
+exclude = ["plugins/example"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.99"
+
+[workspace.lints.rust]
+missing_docs = "warn"
+
+[workspace.dependencies]
+ferret-core = { path = "crates/ferret-core" }
+ferret-clean = { path = "crates/ferret-clean" }
+ferret-ai = { path = "crates/ferret-ai" }
+ferret-plugins = { path = "crates/ferret-plugins" }
+ferret-macos = { path = "crates/ferret-macos" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+toml = "1"
+ts-rs = { version = "12", features = ["no-serde-warnings"] }
+tempfile = "3"
+blake3 = "1"
+plist = "1"
+parking_lot = "0.13"
+tracing = "0.1"
+globset = "0.4"
+ignore = "0.4"
+rayon = "1"
+
+[profile.dev]
+debug = "line-tables-only"
+[profile.dev.package."*"]
+debug = false
+opt-level = 1
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true

@@ -1,0 +1,24 @@
+[package]
+name = "ferret-plugins"
+description = "Sandboxed WebAssembly plugin host for Ferret"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ferret-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+ts-rs.workspace = true
+toml.workspace = true
+blake3.workspace = true
+wasmtime = { version = "52", default-features = false, features = ["runtime", "cranelift", "std", "pulley"] }
+
+[dev-dependencies]
+wat = "1"
+tempfile.workspace = true

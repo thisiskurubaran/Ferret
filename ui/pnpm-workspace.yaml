@@ -1,0 +1,6 @@
+packages:
+  - .
+# The published range stops at ESLint 9; the rules used here work with 10.
+peerDependencyRules:
+  allowedVersions:
+    eslint-plugin-jsx-a11y>eslint: "10"

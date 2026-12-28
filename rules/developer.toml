@@ -1,0 +1,57 @@
+[[rule]]
+id = "xcode-derived-data"
+name = "Xcode build data"
+category = "developer"
+reason = "Build results and indexes. Xcode creates them again; the next build takes longer."
+path = "~/Library/Developer/Xcode/DerivedData"
+include = ["*"]
+suggest_after_days = 14
+apps = ["com.apple.dt.Xcode"]
+
+[[rule]]
+id = "xcode-device-support"
+name = "Xcode device support"
+category = "developer"
+reason = "Debug files for iOS versions of devices you connected. Xcode copies them again when a device is connected."
+path = "~/Library/Developer/Xcode/iOS DeviceSupport"
+include = ["*"]
+suggest_after_days = 180
+
+[[rule]]
+id = "xcode-archives"
+name = "Old Xcode archives"
+category = "developer"
+reason = "App builds older than 180 days. Keep those of released versions: they are needed to read crash reports."
+path = "~/Library/Developer/Xcode/Archives"
+include = ["*"]
+min_age_days = 180
+
+[[rule]]
+id = "simulator-caches"
+name = "Simulator caches"
+category = "developer"
+reason = "Temporary data of the iOS Simulator."
+path = "~/Library/Developer/CoreSimulator/Caches"
+include = ["*"]
+suggest_after_days = 14
+apps = ["com.apple.dt.Xcode", "com.apple.iphonesimulator"]
+
+[[rule]]
+id = "node-modules"
+name = "node_modules"
+category = "developer"
+reason = "Installed packages of a JavaScript project. Your package manager installs them again."
+find = "node_modules"
+beside = ["package.json"]
+suggest_after_days = 60
+restore_from = ["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb"]
+
+[[rule]]
+id = "cargo-target"
+name = "Cargo target"
+category = "developer"
+reason = "Build results of a Rust project. Cargo creates them again; the next build takes longer."
+find = "target"
+beside = ["Cargo.toml"]
+marker = "CACHEDIR.TAG"
+suggest_after_days = 30

@@ -1,0 +1,20 @@
+[[rule]]
+id = "user-logs"
+name = "Old logs"
+category = "logs"
+reason = "Diagnostic text files that have not changed for a week. They are only useful when looking into a recent problem."
+path = "~/Library/Logs"
+include = ["*"]
+exclude = ["DiagnosticReports"]
+min_age_days = 7
+suggest_after_days = 0
+
+[[rule]]
+id = "crash-reports"
+name = "Old crash reports"
+category = "logs"
+reason = "Reports about app crashes, older than 30 days."
+path = "~/Library/Logs/DiagnosticReports"
+include = ["*.ips", "*.crash", "*.spin", "*.diag", "*.hang"]
+min_age_days = 30
+suggest_after_days = 0

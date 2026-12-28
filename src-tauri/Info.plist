@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>LSUIElement</key>
+  <true/>
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key>
+      <string>Folder</string>
+      <key>CFBundleTypeRole</key>
+      <string>Viewer</string>
+      <key>LSHandlerRank</key>
+      <string>Alternate</string>
+      <key>LSItemContentTypes</key>
+      <array>
+        <string>public.folder</string>
+        <string>public.volume</string>
+      </array>
+    </dict>
+  </array>
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>Ferret shows, searches and organizes the files in this folder.</string>
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>Ferret shows, searches and organizes the files in this folder.</string>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>Ferret shows, searches and organizes the files in this folder.</string>
+  <key>NSRemovableVolumesUsageDescription</key>
+  <string>Ferret shows and manages files on external drives.</string>
+  <key>NSNetworkVolumesUsageDescription</key>
+  <string>Ferret shows and manages files on network drives.</string>
+</dict>
+</plist>

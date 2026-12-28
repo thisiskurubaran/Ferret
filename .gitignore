@@ -1,0 +1,8 @@
+/target
+/plugins/example/target
+/plugins/example/*.wasm
+node_modules
+/ui/dist
+/src-tauri/gen
+.DS_Store
+*.log

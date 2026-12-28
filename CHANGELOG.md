@@ -1,0 +1,53 @@
+# Changelog
+
+What changed in each version of Ferret. Version numbers follow [Semantic Versioning](https://semver.org).
+
+## 0.1.0 - 2026-12-29
+
+Initial release. The source code is ready to build on macOS 14 or later. There is no ready-made download yet.
+
+### Launcher
+- Find apps, files, settings and commands from one search field
+- Calculator, and results ranked by what you use often and recently
+- Move, rename, tag, compress or trash a found file without leaving the launcher
+- A guide that helps you hand ⌘Space from Spotlight to Ferret. Ferret never changes the shortcut itself
+
+### Files
+- List, grid and column views, tabs, two panes, thumbnails and Quick Look
+- Copy, move, bulk rename, compress and extract, with undo
+- Moves to another disk are copied, checked and only then removed from the original
+- Compare two folders and copy the differences you choose
+- Convert pictures, join them into a PDF and make scanned PDFs searchable
+- Connect to servers, and see the Git branch and changed files of a project
+
+### Search
+- Search by name, and by the text inside documents, PDF files, code and pictures
+- Filters such as `kind:pdf`, `size:>10mb`, `modified:<7d` and `tag:work`
+- Saved searches, and trails of files you used around the same time
+- After a restart, only folders that changed are read again
+
+### Organizing
+- Rules that sort files into folders, with a preview first and undo afterwards
+- Suggestions for untidy folders
+- Actions for Apple Shortcuts: search, tag and organize files
+
+### Productivity
+- Clipboard history that is off until you turn it on, and skips entries marked as private
+- Snippets, a shelf for files and window snapping
+
+### Cleanup
+- 13 rules for caches, logs and developer files, each with its reason
+- Large files, duplicates, similar photos and apps with their leftovers
+- A disk map that is kept, and measures only what changed when you open it again
+- Monitor for processor, memory, disk and battery
+- Optional malware scan with ClamAV, if you install it. Its protection is limited
+
+### Plugins and AI
+- WebAssembly plugins that have no access until you approve it
+- Optional AI through Ollama on your Mac: search in your own words, tag suggestions and answers with sources. Cloud models are refused
+
+### Known limits
+- The app is not notarized by Apple, so other Macs block a copy you send them
+- Not tested on Intel Macs
+- The Desktop and the Open and Save windows stay Apple's
+- Some features still need a test by hand. They are listed in `docs/STATUS.md`

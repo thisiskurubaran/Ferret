@@ -1,0 +1,29 @@
+# Models Ferret suggests when no suitable one is installed. Copy this file to
+# ~/Library/Application Support/app.ferret.io/models.toml to change it.
+# Only models that run on this Mac are used; Ollama cloud models are rejected.
+
+# Used only to check that a tag exists and how large it is, when you ask for it.
+registry = "https://registry.ollama.ai"
+
+# Installed models of these families can answer questions without a download.
+reuse_families = ["qwen3.5", "qwen3", "gemma4", "gemma3", "llama4", "llama3.3", "llama3.2", "llama3.1", "mistral", "phi4", "gpt-oss"]
+
+# The entry with the highest min_memory_gb that fits this Mac is suggested.
+[[chat]]
+min_memory_gb = 8
+model = "qwen3.5:4b"
+free_disk_gb = 15
+
+[[chat]]
+min_memory_gb = 16
+model = "qwen3.5:9b"
+free_disk_gb = 20
+
+[[chat]]
+min_memory_gb = 32
+model = "gemma4:26b"
+free_disk_gb = 35
+
+[embedding]
+model = "embeddinggemma:300m"
+free_disk_gb = 3

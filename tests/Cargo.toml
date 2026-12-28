@@ -1,0 +1,21 @@
+[package]
+name = "ferret-e2e"
+description = "End-to-end tests across the Ferret crates"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+
+[dev-dependencies]
+ferret-core.workspace = true
+ferret-clean.workspace = true
+ferret-plugins.workspace = true
+ferret-ai.workspace = true
+ferret-macos.workspace = true
+tempfile.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
