@@ -4,7 +4,7 @@ What changed in each version of Ferret. Version numbers follow [Semantic Version
 
 ## 0.1.0 - 2026-12-29
 
-Initial release. Ready to [download](https://github.com/thisiskurubaran/Ferret/releases/tag/v0.1.0) for Macs with Apple silicon and macOS 14 or later. Apple has not notarized this build yet, so macOS asks before the first start. You can also build it from the source code.
+Initial release. The download on the GitHub releases page is for Macs with Apple silicon and macOS 14 or later. Apple has not notarized this build yet, so macOS asks before the first start. You can also build it from the source code.
 
 ### Launcher
 - Find apps, files, settings and commands from one search field
