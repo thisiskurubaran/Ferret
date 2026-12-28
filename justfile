@@ -7,6 +7,7 @@ setup:
     rustup component add rustfmt clippy
     rustup target add wasm32-unknown-unknown
     pnpm --dir ui install --frozen-lockfile
+    pnpm --dir site install --frozen-lockfile
     cargo fetch --locked
     cargo tauri --version || cargo install tauri-cli --version "^2" --locked
 
@@ -29,7 +30,7 @@ bench:
     cargo test --release -p ferret-core --test index -- --ignored --nocapture
 
 [parallel]
-lint: lint-rust lint-ui
+lint: lint-rust lint-ui lint-licenses
 
 lint-rust:
     cargo fmt --all --check
@@ -37,6 +38,14 @@ lint-rust:
 
 lint-ui:
     pnpm --dir ui lint
+
+# Checks that the license texts match the libraries in use.
+lint-licenses:
+    python3 licenses/generate.py --check
+
+# Collects the license texts of all libraries again. Run it after changing a dependency.
+licenses:
+    python3 licenses/generate.py
 
 # Builds the example plugin, so plugins/example can be installed in Ferret.
 plugin:
@@ -53,4 +62,5 @@ build:
     rm -rf ui/dist
     cargo tauri build
     # The app must hold the interface that was just made, not an older one.
+    test -s target/release/bundle/macos/Ferret.app/Contents/Resources/THIRD_PARTY_LICENSES.txt
     strings target/release/bundle/macos/Ferret.app/Contents/MacOS/ferret | grep -qF "$(basename ui/dist/assets/index-*.js)"

@@ -34,8 +34,9 @@ Anyone who breaks these terms loses the right to share Ferret, under section 8 o
 | Part | License |
 |---|---|
 | `plugins/example` | [MIT](plugins/example/LICENSE), so you can copy it into a plugin under any license |
-| Fonts in `ui/src/fonts` | SIL Open Font License 1.1, owned by their authors |
-| Libraries | Their own licenses, listed in [THIRD_PARTY.md](THIRD_PARTY.md) |
+| The website in `site` | GPL-3.0-only, with [an additional permission for GSAP](site/LICENSE.md) |
+| Fonts in `ui/src/fonts` and `site/public/fonts` | SIL Open Font License 1.1, owned by their authors. The license is beside the fonts |
+| Libraries | Their own licenses, listed in [THIRD_PARTY.md](THIRD_PARTY.md), with the [full texts](licenses/THIRD_PARTY_LICENSES.txt) |
 | The Ferret name and logo | Not licensed, see [TRADEMARKS.md](TRADEMARKS.md) |
 
 ## Version 0.1.0

@@ -77,6 +77,16 @@ Ferret is built on the work of others. Each project below keeps its own copyrigh
 | [react-dom](https://github.com/facebook/react) | MIT |
 | [zustand](https://github.com/pmndrs/zustand) | MIT |
 
+## Website
+
+These are used only by the website in `site`, not by the app.
+
+| Package | License |
+|---|---|
+| [GSAP](https://gsap.com) | [GSAP Standard License](https://gsap.com/standard-license), which is not a free software license. [site/LICENSE.md](site/LICENSE.md) permits the combination. |
+| [Motion](https://github.com/motiondivision/motion) | MIT |
+| [React and React DOM](https://github.com/facebook/react) | MIT |
+
 ## Fonts
 
 | Font | License |
@@ -90,8 +100,8 @@ Ferret is built on the work of others. Each project below keeps its own copyrigh
 - Crates under MPL-2.0, such as `nucleo`, are used unchanged. Their source code is at the links above or on [crates.io](https://crates.io).
 - Ollama and ClamAV are separate programs that the user installs. They are not part of Ferret.
 
-To list every crate with its license:
+The full license texts of everything that is shipped are in [licenses/THIRD_PARTY_LICENSES.txt](licenses/THIRD_PARTY_LICENSES.txt), which is also inside the app, and in [site/public/licenses.txt](site/public/licenses.txt) for the website. After changing a dependency, run:
 
 ```bash
-cargo metadata --format-version 1 --locked | python3 -c "import json, sys; [print(p['name'], p['version'], p['license'] or p['license_file']) for p in json.load(sys.stdin)['packages']]"
+just licenses
 ```
