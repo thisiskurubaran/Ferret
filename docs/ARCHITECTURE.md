@@ -62,7 +62,8 @@ ferret/
 ├── config/models.toml
 ├── plugins/example/
 ├── tests/               # end-to-end
-├── site/                # landing page and changelog page, published by site.yml
+├── licenses/            # license texts shipped with the app, and the script that collects them
+├── site/                # landing, changelog, terms and privacy pages, published by site.yml
 ├── docs/                # architecture, development, plugins, releasing, status
 └── .github/             # workflows, issue and pull request templates
 ```

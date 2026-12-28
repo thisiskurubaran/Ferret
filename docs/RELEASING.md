@@ -43,7 +43,7 @@ Ferret needs no entitlements: plugins run in an interpreter, so nothing needs ex
 
 ## Before a release
 
-1. Set the version in `Cargo.toml`, `src-tauri/tauri.conf.json` and `ui/package.json`, and describe it at the top of `CHANGELOG.md`. The website shows that file.
-2. Run `just lint`, `just test` and `just bench`.
+1. Set the version in `Cargo.toml`, `src-tauri/tauri.conf.json` and `ui/package.json`, and describe it at the top of `CHANGELOG.md`. The website shows that file. After publishing the disk image, set its address and checksum in `site/src/shared.jsx`, and the version, date and facts in `Install.jsx`, `App.jsx` and `Legal.jsx` beside it.
+2. Run `just licenses` if a dependency changed. `just build` puts the license texts into the app. Then run `just lint`, `just test` and `just bench`.
 3. Go through the manual tests in [STATUS.md](STATUS.md).
 4. Check that the models in `config/models.toml` still exist: `cargo test -p ferret-ai -- --ignored`.

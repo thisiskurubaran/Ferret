@@ -42,7 +42,7 @@ Some things will not be accepted, because they go against what Ferret is for:
 - Errors have types (`thiserror`), and the user sees a message they can act on.
 - Public Rust items need documentation.
 - Controls need a name and a role for VoiceOver, and must work with the keyboard.
-- A new dependency needs a license that is compatible with GPL-3.0. Add it to [THIRD_PARTY.md](THIRD_PARTY.md).
+- A new dependency needs a license that is compatible with GPL-3.0. Add it to [THIRD_PARTY.md](THIRD_PARTY.md) and run `just licenses`.
 
 A cleanup rule also needs a clear `reason` and a test. The development guide shows how.
 
@@ -54,7 +54,7 @@ Sign off each commit with `git commit -s`. This adds a `Signed-off-by` line with
 
 ## License of your contribution
 
-You keep the copyright in what you write, and you license it under GPL-3.0-only like the rest of Ferret. Changes to `plugins/example` are under MIT. See [COPYRIGHT.md](COPYRIGHT.md).
+You keep the copyright in what you write, and you license it under GPL-3.0-only like the rest of Ferret. Changes to `plugins/example` are under MIT, and changes to `site` include the permission for GSAP in [site/LICENSE.md](site/LICENSE.md). See [COPYRIGHT.md](COPYRIGHT.md).
 
 ## Behavior
 
