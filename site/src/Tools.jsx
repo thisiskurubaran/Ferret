@@ -75,7 +75,7 @@ export const Header = () => (
     <header className="top">
       <a className="brand" href={asset("")}><img src={asset("icon.svg")} width="44" height="44" alt="" />Ferret</a>
       <nav aria-label="Main">
-        <a className="wide" href={asset("#compare")}>Compare</a><a href={asset("#install")}>Install</a><a className="wide" href={asset("#developers")}>For developers</a><a href={asset("changelog/")}>Changelog</a><a className="wide" href={REPO}>GitHub</a><Theme />
+        <a className="wide" href={asset("#compare")}>Compare</a><a className="wide" href={asset("#watch")}>Videos</a><a href={asset("#install")}>Install</a><a className="wide" href={asset("#developers")}>For developers</a><a href={asset("changelog/")}>Changelog</a><a className="wide" href={REPO}>GitHub</a><Theme />
       </nav>
     </header>
     <Bar />

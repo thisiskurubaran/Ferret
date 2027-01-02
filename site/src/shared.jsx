@@ -12,6 +12,7 @@ export { gsap, ScrollTrigger };
 export const REPO = "https://github.com/thisiskurubaran/Ferret";
 export const DMG = `${REPO}/releases/download/v${VERSION}/Ferret_${VERSION}_aarch64.dmg`;
 export const DOWNLOAD = `${REPO}/releases/latest`;
+export const CHANNEL = "https://www.youtube.com/@thisiskurubaran";
 export const doc = (path) => `${REPO}/blob/main/${path}`;
 export const asset = (path) => import.meta.env.BASE_URL + path;
 export const MOVES = "(prefers-reduced-motion: no-preference)";
