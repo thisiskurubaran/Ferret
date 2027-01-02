@@ -5,10 +5,25 @@ import { api } from "../shared/ipc";
 import type { MenuEntry } from "../shared/Menu";
 import { attempt, change, useApp } from "../shared/store";
 import { conversions } from "./Convert";
-import { activeTab, copy, emptyTrash, newFolder, open, openTab, paste, patchTab, trash, useManager } from "./state";
+import {
+  activeTab,
+  copy,
+  emptyTrash,
+  extract,
+  makeAlias,
+  newFolder,
+  open,
+  openTab,
+  paste,
+  patchTab,
+  putBack,
+  reveal,
+  trash,
+  useManager,
+} from "./state";
 import { sharedTags, STANDARD_TAGS, TAG_COLORS, toggleTag } from "./tags";
 
-export async function compress(paths: string[]) {
+export async function compress(paths: string[], password?: string) {
   const first = paths[0];
   if (!first) return;
   const name = paths.length === 1 ? baseName(first) : "Archive";
@@ -17,6 +32,7 @@ export async function compress(paths: string[]) {
     sources: paths,
     dest_dir: parentOf(first),
     name,
+    ...(password ? { password } : {}),
   });
 }
 
@@ -31,7 +47,12 @@ export const emptyEntry = (): MenuEntry[] => [
 ];
 
 /** Items of the context menu for the chosen files, or for the folder when none is chosen. */
-export function fileMenu(entries: Entry[], apps: AppRef[], close: () => void): MenuEntry[] {
+export function fileMenu(
+  entries: Entry[],
+  apps: AppRef[],
+  close: () => void,
+  at: { x: number; y: number },
+): MenuEntry[] {
   const paths = entries.map((e) => e.path);
   const first = entries[0];
   const one = entries.length === 1 ? first : undefined;
@@ -39,6 +60,11 @@ export function fileMenu(entries: Entry[], apps: AppRef[], close: () => void): M
     const tab = activeTab(useManager.getState());
     return [
       { label: "New Folder", keys: "⇧⌘N", run: () => void newFolder() },
+      {
+        label: "New File…",
+        keys: "⌥⌘N",
+        run: () => tab && useManager.setState({ tool: { type: "new_file", parent: tab.path } }),
+      },
       { label: "Paste", keys: "⌘V", run: () => void paste() },
       {
         label: "Move Here from Clipboard",
@@ -64,8 +90,18 @@ export function fileMenu(entries: Entry[], apps: AppRef[], close: () => void): M
   }
   const folder = one?.is_dir && !one.is_package;
   const shared = sharedTags(entries);
+  const trashed = isTrash(activeTab(useManager.getState())?.path ?? "");
   return [
+    ...(trashed ? [{ label: "Put Back", keys: "⌘⌫", run: () => void putBack(paths) }] : []),
     { label: "Open", keys: "⌘↓", run: () => void open(entries) },
+    ...(one?.is_alias
+      ? [
+          {
+            label: "Show Original",
+            run: () => void attempt(api.resolveAlias(one.path)).then((e) => e && reveal([e.path])),
+          },
+        ]
+      : []),
     ...(folder ? [{ label: "Open in New Tab", run: () => openTab(one.path) }] : []),
     ...(entries.every((e) => !e.is_dir)
       ? apps.slice(0, 5).map((a) => ({
@@ -94,22 +130,17 @@ export function fileMenu(entries: Entry[], apps: AppRef[], close: () => void): M
       keys: "⌘D",
       run: () => void change({ type: "duplicate", paths }),
     },
+    { label: "Make Alias", keys: "⌃⌘A", run: () => void makeAlias(paths) },
     { label: "Compress", run: () => void compress(paths) },
+    {
+      label: "Compress with Password…",
+      run: () => useManager.setState({ tool: { type: "lock", paths } }),
+    },
     ...(conversions(entries).length
       ? [{ label: "Convert…", run: () => useManager.setState({ converting: entries }) }]
       : []),
     ...(one?.kind === "archive"
-      ? [
-          {
-            label: "Extract",
-            run: () =>
-              void change({
-                type: "extract",
-                archive: one.path,
-                dest_dir: parentOf(one.path),
-              }),
-          },
-        ]
+      ? [{ label: "Extract", run: () => void extract(one.path) }]
       : []),
     "-",
     { label: "Copy", keys: "⌘C", run: () => void copy(paths) },
@@ -119,6 +150,8 @@ export function fileMenu(entries: Entry[], apps: AppRef[], close: () => void): M
       keys: "⌥⌘C",
       run: () => void attempt(api.copyText(paths.join("\n"))),
     },
+    { label: "Share…", run: () => void attempt(api.share(paths, at.x, at.y)) },
+    { label: "AirDrop…", run: () => void attempt(api.airDrop(paths)) },
     "-",
     {
       label: "Tags",
@@ -155,6 +188,14 @@ export function fileMenu(entries: Entry[], apps: AppRef[], close: () => void): M
             label: "Files Used Around the Same Time",
             run: () => useManager.setState({ trail: one.path }),
           },
+          ...(one.is_symlink || one.in_cloud_only
+            ? []
+            : [
+                {
+                  label: "Checksums…",
+                  run: () => useManager.setState({ tool: { type: "checksum", path: one.path } }),
+                },
+              ]),
         ]
       : []),
     {
@@ -177,7 +218,7 @@ export function fileMenu(entries: Entry[], apps: AppRef[], close: () => void): M
       label: "Show in Finder",
       run: () => void attempt(api.revealInFinder(paths)),
     },
-    ...(isTrash(activeTab(useManager.getState())?.path ?? "")
+    ...(trashed
       ? emptyEntry()
       : ([
           "-",

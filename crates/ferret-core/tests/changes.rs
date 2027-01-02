@@ -4,7 +4,7 @@
 use ferret_core::compare::{Difference, compare};
 use ferret_core::journal::Journal;
 use ferret_core::ops::{
-    ClashPolicy, Confirmation, Conversion, Engine, ImageFormat, OpRequest, Outcome, SyncPair,
+    ClashPolicy, Confirmation, Conversion, Engine, ImageFormat, OpRequest, Outcome, Pages, SyncPair,
 };
 use ferret_core::organize::{self, OrganizeRule};
 use ferret_core::platform::{CloudState, DirPlatform, Platform};
@@ -41,6 +41,9 @@ impl Platform for Fake {
     fn download(&self, p: &Path) -> Result<()> {
         self.set(p, CloudState::Both);
         Ok(())
+    }
+    fn pdf_pages(&self, _: &Path) -> Result<u32> {
+        Ok(7)
     }
     fn convert(&self, from: &[PathBuf], _: &Conversion, out: &Path, _: &Ctl) -> Result<()> {
         let mut all = String::new();
@@ -355,4 +358,42 @@ fn automatic_rules_take_new_files_once() {
     rule.automatic = false;
     store.save_rule(&rule).unwrap();
     assert!(organize::automatic(&store).unwrap().is_empty());
+}
+
+#[test]
+fn a_pdf_is_split_into_parts_and_pages_are_checked() {
+    let lab = Lab::new();
+    let a = lab.file("a.pdf", "A");
+    lab.file("a pages 4-6.pdf", "mine");
+    let to = |to| OpRequest::Convert {
+        sources: vec![a.clone()],
+        to,
+    };
+    let out = lab.run(to(Conversion::SplitPdf { every: 3 }), ClashPolicy::Skip);
+    let names = ["a pages 1-3.pdf", "a pages 4-6 2.pdf", "a page 7.pdf"];
+    assert_eq!(out.created, names.map(|n| lab.root.join(n)));
+    assert_eq!(read(lab.root.join("a pages 4-6.pdf")), "mine");
+    lab.undo(&out);
+    assert!(a.exists() && !lab.root.join("a page 7.pdf").exists());
+
+    let turn = |degrees, pages| to(Conversion::RotatePdf { degrees, pages });
+    let some = |from, to| Some(Pages { from, to });
+    let out = lab.run(turn(90, some(2, 7)), ClashPolicy::Skip);
+    assert_eq!(out.created, [lab.root.join("a turned.pdf")]);
+    for (r, says) in [
+        (to(Conversion::SplitPdf { every: 0 }), "at least one"),
+        (to(Conversion::SplitPdf { every: 7 }), "nothing to split"),
+        (turn(45, None), "90, 180"),
+        (turn(90, some(0, 2)), "between 1 and 7"),
+        (turn(90, some(3, 2)), "between 1 and 7"),
+        (turn(90, some(1, 8)), "between 1 and 7"),
+    ] {
+        let e = lab.refuses(r);
+        assert!(e.contains(says), "{e}");
+    }
+    let picture = lab.file("a.png", "p");
+    lab.refuses(OpRequest::Convert {
+        sources: vec![picture],
+        to: Conversion::SplitPdf { every: 1 },
+    });
 }

@@ -1,6 +1,7 @@
 // License: GPL-3.0-only with an additional permission for GSAP, see site/LICENSE.md
 import { MotionConfig } from "motion/react";
 import { Written } from "./Free.jsx";
+import { VERSION } from "./releases.js";
 import { asset, doc, DOWNLOAD, Edge, REPO, Rights, Way } from "./shared.jsx";
 import { Header } from "./Tools.jsx";
 import { Trail } from "./Trail.jsx";
@@ -21,7 +22,7 @@ function Page({ title, lead, short, sections, other }) {
           <p className="big">{lead}</p>
           <Written pieces={LINE} size={[1160, 160]} end={[1110, 92]} />
           <ul className="short">{short.map(([a, b]) => <li key={a}><b>{a}</b>{b}</li>)}</ul>
-          <p className="dated">For Ferret 0.1.0. Last changed on <time dateTime="2026-12-29">29 December 2026</time>.</p>
+          <p className="dated">For Ferret {VERSION}. Last changed on <time dateTime="2027-01-02">2 January 2027</time>.</p>
         </section>
         <section className="layer clauses" id="text" data-place={title}>
           <Edge n={2} />
@@ -59,15 +60,15 @@ export const Terms = () => (
     short={[["Free to use", "At home or at work, with no account and no payment."], ["No warranty", "Ferret comes as it is. Keep a backup of files you can’t lose."], ["You decide", "You approve what is moved or deleted, and you answer for that choice."]]}
     other={["privacy/", "Privacy"]}
     sections={[
-      ["Who makes Ferret", <p>Ferret was created by Kurubaran Anadhan and is developed in the open on <a href={REPO}>GitHub</a>, with contributions from others, who keep the copyright in their own work. In these terms, “we” means the people who make it. It isn’t made or endorsed by Apple.</p>],
+      ["Who makes Ferret", <p>Ferret was created by Kurubaran Anandhan and is developed in the open on <a href={REPO}>GitHub</a>, with contributions from others, who keep the copyright in their own work. In these terms, “we” means the people who make it. It isn’t made or endorsed by Apple.</p>],
       ["The license", <><p>Version 0.1.0 was released under the MIT License. You may use, copy, change and share that version, also commercially, as long as you keep the copyright and license notice.</p><p>Ferret’s code since then is under the GNU General Public License, version 3 only. You may use, study, change and share it, and even charge for copies. If you share it, changed or not, keep the notices, mark your changes, offer the source code and use the same license. Ferret’s code can’t go into a closed source app.</p><p>This website’s code is under the same license, with <a href={doc("site/LICENSE.md")}>an extra permission</a> for GSAP, the animation library it uses. The example plugin stays under MIT. Libraries and fonts keep <a href={doc("licenses/THIRD_PARTY_LICENSES.txt")}>their own licenses</a>. The <a href={doc("COPYRIGHT.md")}>copyright page</a> has a short overview.</p><p>For the code, the license text counts. Nothing on this page takes away a right the license gives you.</p></>],
       ["The name and logo", <p>The licenses cover the code, not the brand. You may say that your work is based on Ferret or works with it, show the name and logo when you write or talk about Ferret, and share unchanged copies of official releases. A changed version needs its own name and logo. <a href={doc("TRADEMARKS.md")}>The trademark page</a> has the details.</p>],
-      ["Price", <p>Ferret 0.1.0 costs nothing. It has no paid version, no subscription and no ads.</p>],
-      ["Before you install", <><p>The <a href={DOWNLOAD}>download on GitHub</a> is for Macs with Apple silicon and macOS 14 or later. It hasn’t been tested on Intel Macs.</p><p>Apple has not notarized this version. macOS blocks the first start until you allow it in System Settings, and that is your own decision. <a href={asset("#install")}>These are the steps</a>. You can also build Ferret from its source code.</p><p>0.1.0 is a first release. <a href={doc("docs/STATUS.md")}>The status page</a> lists what is tested and what still needs a check by hand.</p></>],
-      ["Your files", <><p>Ferret can move, rename, change and delete files. It shows you a preview, asks you to confirm and keeps a journal, so most changes can be undone.</p><p>Some can’t. Emptying the Trash is final, and it also ends undo for earlier moves of those items. The journal keeps entries for about 90 days.</p><p>Suggestions for cleanup can be wrong for your case. Check the list before you confirm, and keep a backup. Rules you set to run by themselves act without asking each time.</p><p>Use Ferret only on files and Macs you’re allowed to manage.</p></>],
+      ["Price", <p>Ferret {VERSION} costs nothing. It has no paid version, no subscription and no ads.</p>],
+      ["Before you install", <><p>The <a href={DOWNLOAD}>download on GitHub</a> is for Macs with Apple silicon and macOS 14 or later. It hasn’t been tested on Intel Macs.</p><p>Apple has notarized this version, which means it found no known malware in it. That isn’t a guarantee, and Apple doesn’t review what the app does. <a href={asset("#install")}>These are the steps</a> to install it. You can also build Ferret from its source code.</p><p>Ferret is still young. <a href={doc("docs/STATUS.md")}>The status page</a> lists what is tested and what still needs a check by hand.</p></>],
+      ["Your files", <><p>Ferret can move, rename, change and delete files. It shows you a preview, asks you to confirm and keeps a journal, so most changes can be undone.</p><p>Some can’t. Emptying the Trash is final, and it also ends undo for earlier moves of those items. The journal keeps entries for about 90 days.</p><p>From version 0.2.0 you can put a password on a ZIP file. Ferret doesn’t keep it, so nobody can open the file for you if you forget it.</p><p>Suggestions for cleanup can be wrong for your case. Check the list before you confirm, and keep a backup. Rules you set to run by themselves act without asking each time.</p><p>Use Ferret only on files and Macs you’re allowed to manage.</p></>],
       ["Plugins, AI and malware scans", <><p><b>Plugins</b> can come from anyone. We don’t check them. Read what a plugin asks for before you approve it.</p><p><b>AI answers</b> can be wrong or incomplete. Open the linked files before you rely on them. AI needs Ollama, which you install yourself.</p><p><b>Malware scans</b> need ClamAV, which you also install yourself. It finds only malware it knows and doesn’t watch your Mac. A clean result doesn’t prove that a file is safe.</p><p>Ollama, its models, ClamAV and macOS have their own terms.</p></>],
       ["No warranty", <><p>Ferret is provided “as is”, without warranty of any kind. As far as the law allows, its authors aren’t liable for damage or loss that comes from using it, including lost files.</p><p>Some countries don’t allow limits like these. Where that’s so, your legal rights stay as they are.</p></>],
-      ["Help and updates", <p>Ferret is maintained by one person in their own time. There’s no promise of support, fixes or new versions. Ferret 0.1.0 doesn’t update itself. You choose when to install another version. Please report security problems in private, through the <a href={SECURITY}>Security page</a>.</p>],
+      ["Help and updates", <p>Ferret is maintained by one person in their own time. There’s no promise of support, fixes or new versions. Ferret {VERSION} doesn’t update itself. You choose when to install another version. Please report security problems in private, through the <a href={SECURITY}>Security page</a>.</p>],
       ["This website", <p>The site describes Ferret as well as we can. Speeds were measured on our own Mac, and yours may differ. Links lead to sites we don’t run.</p>],
       ["Changes", <p>We may change these terms for later versions. The date at the top shows the last change, and the history will be public on GitHub.</p>],
     ]}
@@ -89,16 +90,18 @@ export const Privacy = () => (
           ["Journal", "File changes and where things were, for undo", "About 90 days, removed at the next start"],
           ["Clipboard history", "Text, pictures and file paths you copy, with the app’s name. Off until you turn it on", "The last 500 entries, plus pinned ones"],
           ["AI passages", "Pieces of text from your documents, if you turn on AI", "While you use them for AI"],
-          ["Your own items", "Settings, snippets, shelf, saved searches, rules, plugins and the disk map", "Until you change or delete them"],
+          ["Folder sizes over time", "From version 0.2.0: names and sizes of large folders, to show what grew", "Eight days, then one note a week for four more weeks"],
+          ["Your own items", "Settings, snippets, shelf, saved searches, rules, plugins, templates and the disk map", "Until you change or delete them"],
         ]} />
         <p>Ferret doesn’t encrypt this folder itself. FileVault, which is part of macOS, encrypts the whole disk when it’s on. Other apps with enough access, and your backups, can include the folder.</p>
       </>],
       ["Clipboard history", <p>While it’s off or paused, Ferret doesn’t read what you copy for the history. When it’s on, it skips entries that apps mark as private, as many password managers do. An app that doesn’t mark them can still end up in the history. You can name apps to ignore, delete single entries or clear them all.</p>],
       ["When Ferret goes online", <>
-        <p>Indexing and searching need no connection. Ferret 0.1.0 connects only in these cases:</p>
+        <p>Indexing and searching need no connection. Ferret connects only in these cases:</p>
         <Rows head={["When", "Where", "What is sent"]} rows={[
           ["You look at an AI model to download", "Ollama’s library, registry.ollama.ai", "The model’s name, to learn its size. Like any website, it also sees your IP address"],
           ["You connect to a file server", "The server you typed", "What macOS needs to sign in. macOS asks for the password, and Ferret never sees it"],
+          ["You share a file, from version 0.2.0", "The app, person or device you pick", "The file. macOS sends it, for example with AirDrop"],
           ["You use network or iCloud files", "That server, or Apple’s iCloud", "macOS transfers the files"],
         ]} />
         <p>If you agree to a model, Ollama downloads it. Buttons that lead to a website open it in your browser. Ferret doesn’t look for updates.</p>

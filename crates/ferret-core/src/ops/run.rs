@@ -1,5 +1,8 @@
 use super::copy::{self, Copier, rename_no_replace};
-use super::{ClashPolicy, Confirmation, Conversion, Engine, Outcome, PlanItem, Stamp, archive};
+use super::{
+    ClashPolicy, Confirmation, Conversion, Details, Engine, Outcome, PlanItem, Stamp, access,
+    archive,
+};
 use crate::error::IoContext;
 use crate::files::unique_path;
 use crate::journal::{Action, BatchState, Step, StepState};
@@ -8,6 +11,7 @@ use crate::tags::{self, Tag};
 use crate::task::Ctl;
 use crate::{CoreError, Result};
 use std::collections::HashMap;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 /// Names of unfinished results start with this, so they are easy to recognise.
@@ -20,7 +24,6 @@ fn partial_for(target: &Path) -> PathBuf {
 /// Summary of a result, used to notice changes before undoing.
 fn fingerprint(path: &Path) -> Result<String> {
     fn walk(path: &Path, sum: &mut (u64, u64, i128)) -> Result<()> {
-        use std::os::unix::fs::MetadataExt;
         let m = std::fs::symlink_metadata(path).at(path)?;
         sum.0 += 1;
         if m.is_dir() {
@@ -60,7 +63,7 @@ struct Run<'a> {
     total: u64,
     done: u64,
     notes: Vec<String>,
-    conversion: Option<Conversion>,
+    details: Details,
 }
 
 impl Run<'_> {
@@ -113,7 +116,10 @@ impl Run<'_> {
     }
 
     fn trash(&mut self, path: &Path) -> Result<PathBuf> {
-        self.step(Action::Trash, Some(path), None, None, None, |r, step| {
+        // Tells the item from another one that gets its name in the Trash later.
+        let inode = std::fs::symlink_metadata(path).at(path)?.ino().to_string();
+        let meta = Some(inode.as_str());
+        self.step(Action::Trash, Some(path), None, None, meta, |r, step| {
             let landed = r.engine.platform.trash(path)?;
             r.engine.journal.set_result(step, Some(&landed), None)?;
             Ok(landed)
@@ -172,6 +178,11 @@ impl Run<'_> {
     }
 
     fn move_item(&mut self, src: &Path, dst: &Path) -> Result<()> {
+        self.move_to(src, dst)?;
+        self.engine.journal.set_returned(src)
+    }
+
+    fn move_to(&mut self, src: &Path, dst: &Path) -> Result<()> {
         let parent = dst.parent().unwrap_or(dst);
         if self.engine.platform.same_volume(src, parent)? {
             return self.step(Action::Move, Some(src), Some(dst), None, None, |_, _| {
@@ -204,7 +215,9 @@ impl Run<'_> {
             None,
             |r, step| {
                 let ctl = r.ctl;
-                archive::compress(sources, &partial, ctl, &mut |n| r.progress(n, dst))?;
+                let password = r.details.password.clone();
+                let mut on_bytes = |n| r.progress(n, dst);
+                archive::compress(sources, &partial, password.as_ref(), ctl, &mut on_bytes)?;
                 rename_no_replace(&partial, dst)?;
                 r.engine
                     .journal
@@ -223,7 +236,10 @@ impl Run<'_> {
             None,
             |r, step| {
                 let ctl = r.ctl;
-                let skipped = archive::extract(src, &partial, ctl, &mut |n| r.progress(n, dst))?;
+                let password = r.details.password.clone();
+                let mut on_bytes = |n| r.progress(n, dst);
+                let skipped =
+                    archive::extract(src, &partial, password.as_ref(), ctl, &mut on_bytes)?;
                 r.notes.extend(skipped.iter().map(|l| {
                     format!(
                         "The link “{}” points outside the archive and was left out.",
@@ -238,10 +254,12 @@ impl Run<'_> {
         )
     }
 
-    fn convert(&mut self, sources: &[PathBuf], dst: &Path) -> Result<()> {
+    fn convert(&mut self, id: u32, sources: &[PathBuf], dst: &Path) -> Result<()> {
         let to = self
-            .conversion
-            .clone()
+            .details
+            .parts
+            .get(&id)
+            .cloned()
             .ok_or_else(|| CoreError::Invalid("The plan has no conversion.".into()))?;
         // The system chooses the format by the name, so the partial keeps the extension.
         let mut partial = partial_for(dst).into_os_string();
@@ -287,7 +305,7 @@ impl Run<'_> {
         }
     }
 
-    fn set_tags(&mut self, path: &Path, new: &[Tag]) -> Result<()> {
+    fn set_tags(&mut self, path: &Path) -> Result<()> {
         let old = serde_json::to_string(&tags::read(path)?)?;
         self.step(
             Action::SetTags,
@@ -295,7 +313,70 @@ impl Run<'_> {
             None,
             None,
             Some(&old),
-            |_, _| tags::write(path, new),
+            |r, _| tags::write(path, &r.details.tags),
+        )
+    }
+
+    fn set_access(&mut self, path: &Path) -> Result<()> {
+        let (new, inside) = self
+            .details
+            .access
+            .ok_or_else(|| CoreError::Invalid("The plan has no permissions.".into()))?;
+        let (all, _) = access::changes(path, &new, inside, self.ctl)?;
+        // All old values are on record before the first one changes.
+        let old = serde_json::to_string(&all)?;
+        self.step(
+            Action::SetAccess,
+            Some(path),
+            None,
+            None,
+            Some(&old),
+            |r, _| access::apply(path, &all, r.ctl),
+        )
+    }
+
+    fn make_alias(&mut self, src: &Path, dst: &Path) -> Result<()> {
+        let partial = partial_for(dst);
+        self.step(
+            Action::MakeAlias,
+            Some(src),
+            Some(dst),
+            Some(&partial),
+            None,
+            |r, step| {
+                r.engine.platform.make_alias(src, &partial)?;
+                rename_no_replace(&partial, dst)?;
+                r.engine
+                    .journal
+                    .set_result(step, None, Some(&fingerprint(dst)?))
+            },
+        )
+    }
+
+    fn create_file(&mut self, template: Option<&Path>, dst: &Path) -> Result<()> {
+        let partial = partial_for(dst);
+        self.step(
+            Action::CreateFile,
+            template,
+            Some(dst),
+            Some(&partial),
+            None,
+            |r, step| {
+                if let Some(src) = template {
+                    r.copy_to_place(src, dst, &partial)?;
+                    // It is a new file, however old the template is.
+                    let now = std::fs::FileTimes::new().set_modified(std::time::SystemTime::now());
+                    std::fs::File::open(dst)
+                        .and_then(|f| f.set_times(now))
+                        .at(dst)?;
+                } else {
+                    std::fs::File::create_new(&partial).at(&partial)?;
+                    rename_no_replace(&partial, dst)?;
+                }
+                r.engine
+                    .journal
+                    .set_result(step, None, Some(&fingerprint(dst)?))
+            },
         )
     }
 }
@@ -327,7 +408,7 @@ impl Engine {
             total: chosen.iter().map(|i| i.bytes).sum(),
             done: 0,
             notes: vec![],
-            conversion: stored.conversion,
+            details: stored.details,
         };
 
         // Asked once for all items. Without permission only these are left out.
@@ -347,7 +428,11 @@ impl Engine {
         }
 
         // A zip or merged PDF has one target for many sources, so it runs as one item.
-        let joins = run.conversion.as_ref().is_some_and(Conversion::joins);
+        let joins = run
+            .details
+            .conversion
+            .as_ref()
+            .is_some_and(Conversion::joins);
         let groups: Vec<Vec<&PlanItem>> = if chosen.is_empty() {
             vec![]
         } else if chosen[0].action == Action::Compress || joins {
@@ -371,7 +456,7 @@ impl Engine {
                     .get(&item.id)
                     .copied()
                     .unwrap_or(confirm.default_policy);
-                run.item(&group, policy, &stored.tags)
+                run.item(&group, policy)
             });
             match result {
                 Ok(Some(path)) => {
@@ -442,7 +527,12 @@ impl Engine {
     fn undo_step(&self, step: &Step, ctl: &Ctl) -> Result<Option<PathBuf>> {
         let missing = || CoreError::Invalid("The journal entry is incomplete.".into());
         match step.action {
-            Action::Copy | Action::Compress | Action::Extract | Action::Convert => {
+            Action::Copy
+            | Action::Compress
+            | Action::Extract
+            | Action::Convert
+            | Action::MakeAlias
+            | Action::CreateFile => {
                 let dst = step.dst.as_deref().ok_or_else(missing)?;
                 if step.meta.as_deref() != Some(fingerprint(dst)?.as_str()) {
                     return Err(CoreError::Changed { path: dst.into() });
@@ -490,6 +580,13 @@ impl Engine {
                 let src = step.src.as_deref().ok_or_else(missing)?;
                 let old: Vec<Tag> = serde_json::from_str(step.meta.as_deref().unwrap_or("[]"))?;
                 tags::write(src, &old)?;
+                Ok(None)
+            }
+            Action::SetAccess => {
+                let src = step.src.as_deref().ok_or_else(missing)?;
+                let old: Vec<access::Changed> =
+                    serde_json::from_str(step.meta.as_deref().unwrap_or("[]"))?;
+                access::restore(src, &old)?;
                 Ok(None)
             }
         }
@@ -552,7 +649,14 @@ impl Engine {
         }
         let (src, dst) = (there(&step.src), there(&step.dst));
         Ok(match step.action {
-            Action::Copy | Action::Compress | Action::Extract | Action::Convert if dst => {
+            Action::Copy
+            | Action::Compress
+            | Action::Extract
+            | Action::Convert
+            | Action::MakeAlias
+            | Action::CreateFile
+                if dst =>
+            {
                 // Only complete, verified results reach the final name.
                 if let Some(path) = &step.dst {
                     self.journal
@@ -593,8 +697,8 @@ impl Engine {
                 StepState::Failed,
                 Some("Interrupted. What is left of the item is still in the Trash.".into()),
             ),
-            // Both leave the contents alone and can be repeated safely.
-            Action::SetTags | Action::Evict => (StepState::Done, None),
+            // These leave the contents alone and can be repeated or undone safely.
+            Action::SetTags | Action::SetAccess | Action::Evict => (StepState::Done, None),
             _ => (StepState::Failed, interrupted()),
         })
     }
@@ -607,7 +711,6 @@ impl Run<'_> {
         &mut self,
         group: &[&PlanItem],
         policy: ClashPolicy,
-        new_tags: &[Tag],
     ) -> Result<Option<Option<PathBuf>>> {
         let item = group[0];
         let src = item.source.as_deref();
@@ -619,7 +722,11 @@ impl Run<'_> {
             return Ok(Some(None));
         }
         if item.action == Action::SetTags {
-            self.set_tags(need_src()?, new_tags)?;
+            self.set_tags(need_src()?)?;
+            return Ok(Some(None));
+        }
+        if item.action == Action::SetAccess {
+            self.set_access(need_src()?)?;
             return Ok(Some(None));
         }
         if item.action == Action::Delete {
@@ -699,11 +806,17 @@ impl Run<'_> {
             }
             Action::Convert => {
                 let sources: Vec<PathBuf> = group.iter().filter_map(|i| i.source.clone()).collect();
-                self.convert(&sources, target)?;
+                self.convert(group[0].id, &sources, target)?;
                 self.progress(group.iter().map(|i| i.bytes).sum(), target);
                 Ok(())
             }
-            Action::Trash | Action::SetTags | Action::Evict | Action::Delete => Ok(()),
+            Action::MakeAlias => self.make_alias(src()?, target),
+            Action::CreateFile => self.create_file(group[0].source.as_deref(), target),
+            Action::Trash
+            | Action::SetTags
+            | Action::SetAccess
+            | Action::Evict
+            | Action::Delete => Ok(()),
         }
     }
 }

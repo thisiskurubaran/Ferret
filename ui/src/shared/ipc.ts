@@ -7,13 +7,17 @@ import type { Answer } from "../bindings/Answer";
 import type { AnswerPart } from "../bindings/AnswerPart";
 import type { AppRef } from "../bindings/AppRef";
 import type { Batch } from "../bindings/Batch";
+import type { BrokenLink } from "../bindings/BrokenLink";
 import type { Candidate } from "../bindings/Candidate";
+import type { Checksums } from "../bindings/Checksums";
 import type { Clip } from "../bindings/Clip";
 import type { Comparison } from "../bindings/Comparison";
 import type { Confirmation } from "../bindings/Confirmation";
 import type { DuplicateGroup } from "../bindings/DuplicateGroup";
 import type { Entry } from "../bindings/Entry";
 import type { FileInfo } from "../bindings/FileInfo";
+import type { FolderSizes } from "../bindings/FolderSizes";
+import type { Growth } from "../bindings/Growth";
 import type { Hit } from "../bindings/Hit";
 import type { IndexStatus } from "../bindings/IndexStatus";
 import type { InstalledApp } from "../bindings/InstalledApp";
@@ -21,6 +25,7 @@ import type { LargeFile } from "../bindings/LargeFile";
 import type { LauncherAction } from "../bindings/LauncherAction";
 import type { LauncherItem } from "../bindings/LauncherItem";
 import type { Leftover } from "../bindings/Leftover";
+import type { Lock } from "../bindings/Lock";
 import type { LoginItem } from "../bindings/LoginItem";
 import type { LoginState } from "../bindings/LoginState";
 import type { MapView } from "../bindings/MapView";
@@ -48,6 +53,7 @@ import type { Snippet } from "../bindings/Snippet";
 import type { Step } from "../bindings/Step";
 import type { SystemState } from "../bindings/SystemState";
 import type { TaskProgress } from "../bindings/TaskProgress";
+import type { Template } from "../bindings/Template";
 import type { TidySuggestion } from "../bindings/TidySuggestion";
 import type { TrailItem } from "../bindings/TrailItem";
 import type { TreeSize } from "../bindings/TreeSize";
@@ -86,6 +92,16 @@ export const api = {
   openTerminal: (path: string) => invoke<null>("open_terminal", { path }),
   compareFolders: (left: string, right: string, contents: boolean, task: string) =>
     invoke<Comparison>("compare_folders", { left, right, contents, task }),
+  /** The original an alias leads to. */
+  resolveAlias: (path: string) => invoke<Entry>("resolve_alias", { path }),
+  /** Opens the share menu at a point of the window. */
+  share: (paths: string[], x: number, y: number) => invoke<null>("share", { paths, x, y }),
+  airDrop: (paths: string[]) => invoke<null>("air_drop", { paths }),
+  checksums: (path: string, task: string) => invoke<Checksums>("checksums", { path, task }),
+  archiveLock: (path: string, password: string | null) => invoke<Lock>("archive_lock", { path, password }),
+  pdfPages: (path: string) => invoke<number>("pdf_pages", { path }),
+  templates: () => invoke<Template[]>("templates"),
+  templatesPath: () => invoke<string>("templates_path"),
 
   opPlan: (request: OpRequest, task: string) => invoke<Plan>("op_plan", { request, task }),
   opExecute: (plan: string, confirmation: Confirmation, task: string) =>
@@ -145,6 +161,9 @@ export const api = {
   mapSaved: () => invoke<MapView | null>("map_saved"),
   mapRefresh: (task: string) => invoke<MapView | null>("map_refresh", { task }),
   mapView: (path: string) => invoke<MapView | null>("map_view", { path }),
+  mapGrowth: (since: number | null) => invoke<Growth | null>("map_growth", { since }),
+  folderSizes: (path: string, task: string) => invoke<FolderSizes>("folder_sizes", { path, task }),
+  scanBroken: (roots: string[], task: string) => invoke<BrokenLink[]>("scan_broken", { roots, task }),
   lastReminder: () => invoke<Reminder | null>("last_reminder"),
   installedApps: () => invoke<InstalledApp[]>("installed_apps"),
   appLeftovers: (path: string, task: string) => invoke<Leftover[]>("app_leftovers", { path, task }),
@@ -186,6 +205,7 @@ export interface Events {
   "history-changed": null;
   "settings-changed": Settings;
   "reminder-changed": null;
+  "map-changed": null;
   organized: Organized;
 }
 

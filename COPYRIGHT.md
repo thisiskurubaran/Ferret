@@ -1,8 +1,8 @@
 # Copyright
 
-Copyright © 2026 Kurubaran Anadhan and contributors.
+Copyright © 2026 Kurubaran Anandhan and contributors.
 
-Ferret was created by Kurubaran Anadhan, who holds the copyright in the original work. People who contribute keep the copyright in their own contributions.
+Ferret was created by Kurubaran Anandhan, who holds the copyright in the original work. People who contribute keep the copyright in their own contributions.
 
 ## License
 

@@ -29,7 +29,8 @@ notify-debouncer-full = "0.8"
 regex = "1"
 rustix = { version = "1", features = ["fs", "process"] }
 xattr = "1"
-zip = { version = "9", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate", "aes-crypto"] }
+sha2 = "0.11"
 tar = "0.4"
 flate2 = "1"
 quick-xml = "0.43"

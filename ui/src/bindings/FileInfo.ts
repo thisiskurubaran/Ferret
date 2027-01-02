@@ -14,6 +14,14 @@ entry: Entry,
  */
 permissions: string, 
 /**
+ * The same bits as a number.
+ */
+mode: number, 
+/**
+ * True when the user is the owner, who may change the permissions.
+ */
+owned: boolean, 
+/**
  * Numeric owner.
  */
 uid: number, 

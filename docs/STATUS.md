@@ -23,6 +23,15 @@ Checked on macOS 27.2, Apple silicon, 16 GB memory.
 | List view, sidebar, icons, keyboard selection, rename, new folder, live updates | Verified in the release app |
 | Copy, move, bulk rename, compress, extract, tags, name clashes, interrupted moves, undo | Verified by tests |
 | Emptying the Trash: only its direct children, no links followed, locked items stay, no undo afterwards | Verified by tests in temporary folders. Manual: move a file to the Trash, open Trash in the sidebar, choose Empty Trash… |
+| Put Back from the Trash, also for items that Finder put there | Verified in the release app with a file that Finder moved there. Missing folders, name clashes and undo are verified by tests |
+| Folder sizes in lists | Verified by tests and in the release app |
+| Share and AirDrop | Both windows of macOS open in the release app. Manual: send a file to another device |
+| Aliases | Verified by tests. Finder finds the original of an alias made in the release app |
+| Changing permissions, also for everything in a folder, and undo | Verified by tests; for one file also in the release app |
+| Checksums | Verified by tests and in the release app against `shasum` |
+| New files from templates | Verified by tests; an empty text file also in the release app |
+| ZIP files with a password | Verified by tests: AES-256 written and read, older encryption from the `zip` command read, wrong passwords refused, password not kept in the journal. `bsdtar` of macOS opens an archive made in the release app |
+| Splitting PDFs, taking pages out, turning pages | Verified by tests; splitting also in the release app |
 | Moving apps that belong to the system to the Trash | The question, refusal and undo are verified by tests with a stand-in for the password. Manual: move an app from the App Store to the Trash and enter the password |
 | Sizes of apps in lists and in Cleanup | Verified by tests; the list also in the release app |
 | Moves between volumes, exFAT, real Trash and undo | Verified on temporary disk images |
@@ -66,6 +75,8 @@ Checked on macOS 27.2, Apple silicon, 16 GB memory.
 | Speed of the junk scan | Measured: 847,000 files in 10 seconds; one after another the same files took 35 seconds |
 | Disk map | Verified in the release app: 2.8 million files in under 30 seconds |
 | Disk map kept and brought up to date | Verified by tests, and on a real disk with 2.8 million files: shown in 0.02 seconds, brought up to date in 1 second, with the same sizes as a new map. Also verified in the release app after quitting and reopening it |
+| What grew since an earlier disk map | Verified by tests, and in the release app with a note dated eight days back. Manual: open Disk Map → What Grew a day or more after the first map |
+| Broken aliases and links | Verified by tests and in the release app. Items that lead to a disk that is not connected are left out |
 | Similar photos | Resized and cropped copies verified, also in the release app. Near-identical wallpapers can be grouped by mistake. Manual: scan a folder with several shots of one moment |
 | Weekly look for junk | Verified in the release app. Manual: turn it on in Settings, allow notifications, click the message when more than 1 GB can go |
 | Keeping files only in iCloud | Safety checks verified by tests. Manual: with a downloaded file in iCloud Drive, use Cleanup → iCloud, then open the file again |
@@ -102,5 +113,5 @@ Checked on macOS 27.2, Apple silicon, 16 GB memory.
 | Full Disk Access | Asking for it is verified. Manual: turn it on for Ferret and reopen the app; the task shows as done. With an ad-hoc signature it is lost after every build, see [RELEASING.md](RELEASING.md). The Restart button is verified in the release app |
 | Dark appearance | Verified in the interface test page with sample data |
 | VoiceOver | Controls have names and roles. Manual: go through each page with VoiceOver |
-| Signing and notarization | Not done. It needs a Developer ID certificate. See [RELEASING.md](RELEASING.md) |
+| Signing and notarization | Verified for 0.2.0: macOS accepts the app from the disk image as "Notarized Developer ID", also when it is marked as downloaded. See [RELEASING.md](RELEASING.md) |
 | Intel Macs | Not tested |

@@ -76,11 +76,15 @@ ferret/
 ## Decisions
 - **Trash:** `ferret-macos` calls `trashItemAtURL` itself. The `trash` crate does not say where an item landed, and undo needs that.
 - **Emptying the Trash:** `ops/delete.rs` deletes only direct children of the real Trash folders (home, iCloud Drive, other disks), follows no links and leaves locked items. It is an operation with preview and journal, but without undo; earlier moves of the same items to the Trash lose their undo too.
+- **Put Back:** the journal knows where items went that Ferret moved to the Trash. For the others, `ops/origin.rs` reads the `.DS_Store` file in the Trash, where Finder notes it. Apple does not document that format, so an item without a readable note is refused with a message.
+- **Permissions:** `ops/access.rs` changes the read, write and execute bits, never follows links and notes the old bits for undo. Owners and access control lists stay as they are.
+- **Passwords of archives:** they are kept in memory only, in a type that does not print itself. The journal does not hold them. New archives use AES-256, which hides the contents and not the file names.
 - **Items of the system:** apps from the App Store belong to `root`, and macOS lets only their owner move them. The preview says so. When the user confirms, macOS itself asks for an administrator's password and `chown` makes the user the owner; Ferret never sees the password. The item then goes to the Trash as usual, so undo works.
 - **Sizes of apps:** a package counts as one item, so its size is measured after the list is shown, one package at a time, and kept for ten minutes.
 - **Walking folders:** `task::on_walkers` runs folder walks on up to eight threads. The sizes of folders, the junk scan, the disk map and the look for large files use it.
 - **Building the interface:** `tauri.conf.json` names the folder `ui` for its build commands. Without it Tauri takes the first `package.json` it finds, which can be the one of the website. `just build` also checks that the app holds the interface that was just made.
 - **Disk map:** the latest map is kept in `map.json` and shown at once. `DiskMap::refreshed` then asks the change history of macOS which folders changed and measures only those. Other disks have no such history; their map shows its date and can be measured again. A file with several names (hard links) counts in equal shares, so that any part can be measured without the rest.
+- **Folder sizes and growth:** lists take folder sizes from the kept disk map and do not measure by themselves. A short note of the large folders is saved in `map-history` with a map, and What Grew compares a new map with such a note.
 - **Libraries:** the insides of apps and of Photos, Music, TV, iMovie and similar libraries are not indexed (`files::is_sealed`). Their apps manage and change them all the time. The library itself is found by name.
 - **Calculator:** `ferret-core` has its own. The common crate for this, `evalexpr`, is AGPL, which adds terms that Ferret does not have.
 - **Types:** `cargo test` writes `ui/src/bindings` from the Rust types with `ts-rs`. A UI test checks that both sides know the same commands.

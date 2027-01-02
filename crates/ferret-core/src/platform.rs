@@ -160,6 +160,17 @@ pub trait Platform: Send + Sync {
         Err(CoreError::Invalid("Files cannot be converted here.".into()))
     }
 
+    /// Number of pages of a PDF.
+    fn pdf_pages(&self, _path: &Path) -> Result<u32> {
+        Err(CoreError::Invalid("PDF files cannot be read here.".into()))
+    }
+
+    /// Writes an alias that leads to `original` to the unused path `out`.
+    fn make_alias(&self, original: &Path, out: &Path) -> Result<()> {
+        use crate::error::IoContext;
+        std::os::unix::fs::symlink(original, out).at(out)
+    }
+
     /// Called at each [`Checkpoint`]. Does nothing outside tests.
     fn checkpoint(&self, _point: Checkpoint) {}
 }

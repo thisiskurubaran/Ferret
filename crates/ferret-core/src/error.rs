@@ -62,6 +62,12 @@ pub enum CoreError {
     /// The archive is damaged or unsafe.
     #[error("Archive problem: {0}")]
     Archive(String),
+    /// The archive is encrypted and no password was given.
+    #[error("This archive is protected by a password.")]
+    PasswordNeeded,
+    /// The password does not open the archive.
+    #[error("This is not the password of the archive.")]
+    WrongPassword,
     /// The user stopped the task.
     #[error("Cancelled.")]
     Cancelled,
@@ -100,6 +106,8 @@ impl CoreError {
             Self::Protected { .. } => "protected",
             Self::Invalid(_) => "invalid",
             Self::Archive(_) => "archive",
+            Self::PasswordNeeded => "password_needed",
+            Self::WrongPassword => "wrong_password",
             Self::Cancelled => "cancelled",
             Self::Db(_) => "database",
             Self::Index(_) => "index",

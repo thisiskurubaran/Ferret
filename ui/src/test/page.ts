@@ -96,6 +96,26 @@ fake(
     map_saved: () => (location.search.includes("map") ? mapView("/") : null),
     map_refresh: () => new Promise((done) => setTimeout(done, 3000, mapView("/"))),
     map_view: (a) => mapView(String(a["path"])),
+    map_growth: () => ({
+      root: "/",
+      times: [1, 3, 7].map((d) => Math.floor(Date.now() / 1000) - d * 86400),
+      since: Math.floor(Date.now() / 1000) - 7 * 86400,
+      before: 176e9,
+      now: 191e9,
+      folders: [
+        { path: "/Users/test/Movies/Holiday", before: 2e9, now: 11e9 },
+        { path: "/Users/test/Library/Developer/Xcode", before: 14e9, now: 18.2e9 },
+        { path: "/Users/test/Projects/shop", before: 0, now: 1.4e9 },
+      ],
+      read_less: false,
+    }),
+    folder_sizes: () => ({ sizes: { Documents: 4.2e9, Utilities: 8e7 }, mapped: !location.search.includes("unmapped") }),
+    checksums: () => ({ sha256: "ab12".repeat(16), sha512: "cd34".repeat(32) }),
+    templates: () => [{ name: "Letter.md", path: "/Users/test/Templates/Letter.md" }],
+    scan_broken: () => [
+      { path: "/Users/test/Documents/Old plan alias", target: null, bytes: 900, modified: 1_760_000_000 },
+      { path: "/Users/test/Projects/lib", target: "../gone/lib", bytes: 11, modified: 1_760_000_000 },
+    ],
     scan_similar: () => [
       {
         photos: ["IMG_2041.HEIC", "IMG_2042.HEIC", "IMG_2043.HEIC"].map((n, i) => ({

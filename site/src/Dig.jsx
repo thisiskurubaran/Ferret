@@ -1,6 +1,7 @@
 // License: GPL-3.0-only with an additional permission for GSAP, see site/LICENSE.md
 import { motion, useInView } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { VERSION } from "./releases.js";
 import { asset, Edge, MOVES, Way } from "./shared.jsx";
 
 const SPRING = { type: "spring", stiffness: 240, damping: 19 };
@@ -260,7 +261,7 @@ export function Screens() {
 /* ---------- The receipt ---------- */
 const LINES = [["Ferret, 1 app", "0.00"], ["Account", "none"], ["Ads", "0"], ["Tracking", "0"], ["Trial limit", "none"], ["Paid version", "none"]];
 const ASK = [
-  ["Can I download it today?", "Yes. Version 0.1.0 is ready to install, and you don’t have to build anything. Apple hasn’t notarized it yet, so macOS asks you to trust it first. The steps are in the next section."],
+  ["Can I download it today?", `Yes. Version ${VERSION} is ready to install, and you don’t have to build anything. Apple has checked and notarized it. The steps are in the next section.`],
   ["What’s the catch?", "There isn’t one. The code is public, so anyone can check, copy or change it. Whoever shares a changed version has to keep it open too."],
   ["Does it replace Finder and Spotlight?", "For daily use, that’s the aim. The Desktop and the Open and Save windows stay Apple’s, because macOS doesn’t let apps replace them. Ferret never switches Spotlight off."],
   ["Does anything leave my Mac?", "Ferret has no telemetry and no cloud AI. It goes online only for things you ask for, such as a network drive or an AI model you want to download."],

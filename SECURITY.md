@@ -34,6 +34,6 @@ Problems in Ollama, ClamAV or macOS belong with those projects, unless Ferret us
 
 ## Known limits
 
-- The current build is signed but not notarized by Apple.
+- Releases are notarized by Apple from version 0.2.0. Version 0.1.0 is signed but not notarized.
 - Ferret is not sandboxed, because a file manager must reach the files you choose.
 - The malware scan uses ClamAV and finds only what ClamAV knows.

@@ -6,3 +6,6 @@ node_modules
 /src-tauri/gen
 .DS_Store
 *.log
+
+# Videos and posts for YouTube, kept on this Mac only
+/YouTube/

@@ -1,5 +1,6 @@
 //! Creating zip archives and unpacking zip, tar and gzip safely.
 
+use super::Secret;
 use crate::error::IoContext;
 use crate::files::extension;
 use crate::task::Ctl;
@@ -8,7 +9,10 @@ use std::fs::{File, OpenOptions};
 use std::io::{BufReader, BufWriter, Read, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Component, Path, PathBuf};
-use zip::write::SimpleFileOptions;
+use ts_rs::TS;
+use zip::result::ZipError;
+use zip::write::FileOptions;
+use zip::{AesMode, ZipArchive};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Format {
@@ -36,6 +40,77 @@ impl Format {
 
 fn bad(e: impl std::fmt::Display) -> CoreError {
     CoreError::Archive(e.to_string())
+}
+
+fn zip_error(e: ZipError) -> CoreError {
+    match e {
+        ZipError::InvalidPassword => CoreError::WrongPassword,
+        ZipError::UnsupportedArchive(ZipError::PASSWORD_REQUIRED) => CoreError::PasswordNeeded,
+        e => bad(e),
+    }
+}
+
+type Zip = ZipArchive<BufReader<File>>;
+
+fn open_zip(path: &Path) -> Result<Zip> {
+    ZipArchive::new(BufReader::new(File::open(path).at(path)?)).map_err(zip_error)
+}
+
+fn entry<'a>(
+    zip: &'a mut Zip,
+    i: usize,
+    password: Option<&Secret>,
+) -> Result<zip::read::ZipFile<'a, BufReader<File>>> {
+    match password {
+        Some(p) => zip.by_index_decrypt(i, p.reveal().as_bytes()),
+        None => zip.by_index(i),
+    }
+    .map_err(zip_error)
+}
+
+/// Whether a password opens an archive.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum Lock {
+    /// The archive has no password.
+    None,
+    /// It has one, and none was given.
+    Needed,
+    /// The given one is wrong.
+    Wrong,
+    /// The given one fits.
+    Open,
+}
+
+/// Checks a password with the smallest encrypted file of the archive.
+pub fn lock(archive: &Path, password: Option<&Secret>) -> Result<Lock> {
+    if Format::of(archive)? != Format::Zip {
+        return Ok(Lock::None);
+    }
+    let mut zip = open_zip(archive)?;
+    let mut smallest = None;
+    for i in 0..zip.len() {
+        let e = zip.by_index_raw(i).map_err(zip_error)?;
+        if e.encrypted() && smallest.is_none_or(|(size, _)| e.size() < size) {
+            smallest = Some((e.size(), i));
+        }
+    }
+    let Some((size, i)) = smallest else {
+        return Ok(Lock::None);
+    };
+    if password.is_none() {
+        return Ok(Lock::Needed);
+    }
+    let mut file = match entry(&mut zip, i, password) {
+        Ok(f) => f,
+        Err(CoreError::WrongPassword) => return Ok(Lock::Wrong),
+        Err(e) => return Err(e),
+    };
+    // The quick check of old archives lets 1 of 256 wrong passwords pass. Reading the file
+    // finds those, unless it is so large that the user would have to wait.
+    let read = size > 64 << 20 || std::io::copy(&mut file, &mut std::io::sink()).is_ok();
+    Ok(if read { Lock::Open } else { Lock::Wrong })
 }
 
 /// Copies while checking for cancellation and a size limit.
@@ -66,6 +141,7 @@ fn pump(
 pub(super) fn compress(
     sources: &[PathBuf],
     out: &Path,
+    password: Option<&Secret>,
     ctl: &Ctl,
     on_bytes: &mut dyn FnMut(u64),
 ) -> Result<()> {
@@ -92,15 +168,19 @@ pub(super) fn compress(
             name = format!("{stem} {n}{ext}");
             n += 1;
         }
-        add(&mut zip, source, &name, ctl, on_bytes)?;
+        add(&mut zip, source, &name, password, ctl, on_bytes)?;
     }
     let file = zip.finish().map_err(bad)?.into_inner().map_err(bad)?;
     file.sync_all().at(out)?;
-    let mut check = zip::ZipArchive::new(BufReader::new(File::open(out).at(out)?)).map_err(bad)?;
+    let mut check = open_zip(out)?;
     for i in 0..check.len() {
         ctl.check()?;
         // Reading to the end checks the CRC of each entry.
-        std::io::copy(&mut check.by_index(i).map_err(bad)?, &mut std::io::sink()).map_err(bad)?;
+        let mut item = entry(&mut check, i, password)?;
+        if password.is_some() && !item.is_dir() && !item.encrypted() {
+            return Err(bad("an item was not encrypted"));
+        }
+        std::io::copy(&mut item, &mut std::io::sink()).map_err(bad)?;
     }
     Ok(())
 }
@@ -109,21 +189,26 @@ fn add(
     zip: &mut zip::ZipWriter<BufWriter<File>>,
     path: &Path,
     name: &str,
+    password: Option<&Secret>,
     ctl: &Ctl,
     on_bytes: &mut dyn FnMut(u64),
 ) -> Result<()> {
     ctl.check()?;
     let meta = std::fs::symlink_metadata(path).at(path)?;
-    let options = SimpleFileOptions::default()
+    let plain = FileOptions::<()>::default()
         .compression_method(zip::CompressionMethod::Deflated)
         .large_file(meta.len() >= u32::MAX as u64)
         .unix_permissions(meta.permissions().mode() & 0o777);
+    let options = match password {
+        Some(p) => plain.with_aes_encryption(AesMode::Aes256, p.reveal()),
+        None => plain,
+    };
     if meta.is_symlink() {
         let target = std::fs::read_link(path).at(path)?;
         zip.add_symlink(name, target.to_string_lossy(), options)
             .map_err(bad)
     } else if meta.is_dir() {
-        zip.add_directory(name, options).map_err(bad)?;
+        zip.add_directory(name, plain).map_err(bad)?;
         let mut items: Vec<_> = std::fs::read_dir(path)
             .at(path)?
             .collect::<std::io::Result<_>>()
@@ -131,7 +216,7 @@ fn add(
         items.sort_by_key(std::fs::DirEntry::file_name);
         for item in items {
             let child = format!("{name}/{}", item.file_name().to_string_lossy());
-            add(zip, &item.path(), &child, ctl, on_bytes)?;
+            add(zip, &item.path(), &child, password, ctl, on_bytes)?;
         }
         Ok(())
     } else if meta.is_file() {
@@ -260,6 +345,7 @@ impl Unpacker<'_> {
 pub(super) fn extract(
     archive: &Path,
     root: &Path,
+    password: Option<&Secret>,
     ctl: &Ctl,
     on_bytes: &mut dyn FnMut(u64),
 ) -> Result<Vec<PathBuf>> {
@@ -277,9 +363,9 @@ pub(super) fn extract(
     let file = BufReader::new(File::open(archive).at(archive)?);
     match Format::of(archive)? {
         Format::Zip => {
-            let mut zip = zip::ZipArchive::new(file).map_err(bad)?;
+            let mut zip = open_zip(archive)?;
             for i in 0..zip.len() {
-                let mut entry = zip.by_index(i).map_err(bad)?;
+                let mut entry = entry(&mut zip, i, password)?;
                 let name = PathBuf::from(entry.name().map_err(bad)?.as_ref() as &str);
                 if name.starts_with("__MACOSX") {
                     continue; // resource forks written by other tools

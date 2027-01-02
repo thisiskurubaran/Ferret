@@ -2,9 +2,10 @@
 #![allow(missing_docs, clippy::unwrap_used)]
 
 use ferret_core::index::extract::TextProvider;
-use ferret_core::ops::{Conversion, ImageFormat};
+use ferret_core::ops::{Conversion, ImageFormat, Pages};
 use ferret_core::platform::{CloudState, Host, Platform};
 use ferret_core::task::Ctl;
+use ferret_macos::alias::{self, Leads};
 use ferret_macos::host::MacHost;
 use ferret_macos::platform::MacPlatform;
 use ferret_macos::text::MacText;
@@ -313,4 +314,69 @@ fn knows_which_folders_changed_since_a_moment() {
     std::os::unix::fs::symlink(&root, root.join("link")).unwrap();
     assert!(MacHost.moment(&[root.join("link")]).is_none());
     assert!(MacHost.moment(&[]).is_none());
+}
+
+#[test]
+fn splits_and_turns_pdfs() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut pages = vec![];
+    for word in ["giraffe", "walrus", "badger"] {
+        let own = dir.path().join(word);
+        fs::create_dir(&own).unwrap();
+        pages.push(render(&own, &format!("The {word} page\n")).0);
+    }
+    let all = dir.path().join("all.pdf");
+    let to = Conversion::MergePdf { name: "all".into() };
+    convert(&pages.iter().collect::<Vec<_>>(), to, &all).unwrap();
+    assert_eq!(MacPlatform.pdf_pages(&all).unwrap(), 3);
+    assert!(MacPlatform.pdf_pages(&dir.path().join("none.pdf")).is_err());
+
+    let part = dir.path().join("part.pdf");
+    let two = Pages { from: 2, to: 3 };
+    convert(&[&all], Conversion::PdfPages { pages: two }, &part).unwrap();
+    assert_eq!(MacPlatform.pdf_pages(&part).unwrap(), 2);
+    let text = MacText.pdf_text(&part, 1 << 20).unwrap();
+    assert!(text.contains("walrus") && text.contains("badger") && !text.contains("giraffe"));
+
+    let turned = dir.path().join("turned.pdf");
+    let to = Conversion::RotatePdf {
+        degrees: 90,
+        pages: Some(Pages { from: 1, to: 1 }),
+    };
+    convert(&[&all], to, &turned).unwrap();
+    // Pictures of the pages show which of them lie on their side.
+    let wide = |pdf: &Path, n: u32| {
+        let one = dir.path().join(format!("p{n}.pdf"));
+        let pages = Pages { from: n, to: n };
+        convert(&[&pdf.to_path_buf()], Conversion::PdfPages { pages }, &one).unwrap();
+        let png = one.with_extension("png");
+        fs::write(&png, image::thumbnail(&one, 300).unwrap()).unwrap();
+        let side = |s| property(&png, s).parse::<u32>().unwrap();
+        side("pixelWidth") > side("pixelHeight")
+    };
+    assert!(!wide(&all, 1) && wide(&turned, 1) && !wide(&turned, 2));
+    assert_eq!(MacPlatform.pdf_pages(&turned).unwrap(), 3);
+}
+
+#[test]
+fn aliases_follow_their_original() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let (a, link) = (root.join("ä file.txt"), root.join("ä file.txt alias"));
+    fs::write(&a, "a").unwrap();
+    MacPlatform.make_alias(&a, &link).unwrap();
+    let meta = fs::symlink_metadata(&link).unwrap();
+    assert!(ferret_core::files::is_alias(&link, &meta));
+    assert!(!ferret_core::files::is_alias(
+        &a,
+        &fs::metadata(&a).unwrap()
+    ));
+    assert_eq!(alias::resolve(&link), Leads::To(a.clone()));
+    let moved = root.join("moved.txt");
+    fs::rename(&a, &moved).unwrap();
+    assert_eq!(alias::resolve(&link), Leads::To(moved.clone()));
+    fs::remove_file(&moved).unwrap();
+    assert_eq!(alias::resolve(&link), Leads::Nowhere);
+    fs::write(&link, "junk").unwrap();
+    assert_eq!(alias::resolve(&link), Leads::Unknown, "damaged is not gone");
 }

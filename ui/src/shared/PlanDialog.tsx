@@ -18,6 +18,10 @@ const VERB: Partial<Record<OpRequest["type"], string>> = {
   convert: "Convert",
   evict: "Keep Only in iCloud",
   empty_trash: "Delete Forever",
+  put_back: "Put Back",
+  make_alias: "Make Alias",
+  new_file: "Create",
+  set_access: "Change",
 };
 
 const POLICIES: [ClashPolicy, string][] = [
@@ -32,7 +36,9 @@ function describe(i: PlanItem): string {
     const same = parentOf(i.source) === parentOf(i.target);
     parts.push(same ? `→ ${baseName(i.target)}` : `→ ${parentOf(i.target)}`);
   } else if (i.source) parts.push(parentOf(i.source));
-  if (i.bytes) parts.push(bytes(i.bytes));
+  else if (i.target) parts.push(`New folder in ${parentOf(i.target)}`);
+  if (i.action === "set_access") parts.push(`${count(i.files, "item")} will change`);
+  else if (i.bytes) parts.push(bytes(i.bytes));
   if (i.reason) parts.push(i.reason);
   return parts.join(" · ");
 }

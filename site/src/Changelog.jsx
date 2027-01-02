@@ -1,26 +1,13 @@
 // License: GPL-3.0-only with an additional permission for GSAP, see site/LICENSE.md
-import { motion, MotionConfig, useInView } from "motion/react";
-import { useRef, useState } from "react";
-import text from "../../CHANGELOG.md?raw";
+import { motion, MotionConfig } from "motion/react";
+import { Bar, Box, Drawing, Grew, move, PutBack, SPRING } from "./Drawing.jsx";
 import { Written } from "./Free.jsx";
+import { COMING, RELEASES, VERSION } from "./releases.js";
 import { asset, doc, Edge, REPO, Rights, Way } from "./shared.jsx";
 import { Header } from "./Tools.jsx";
 import { Trail } from "./Trail.jsx";
 
-/** Reads CHANGELOG.md: "## version - date", a paragraph, then "### group" with "- " lines. */
-const RELEASES = text.split(/^## /m).slice(1).map((part) => {
-  const [head, ...groups] = part.split(/^### /m);
-  const [title, ...about] = head.trim().split("\n");
-  const [version, date] = title.split(" - ");
-  return {
-    version, date, about: about.join(" ").trim(),
-    groups: groups.map((g) => {
-      const [name, ...lines] = g.trim().split("\n");
-      return { name, id: `${version}-${name.toLowerCase().replace(/\W+/g, "-")}`, items: lines.filter((l) => l.startsWith("- ")).map((l) => l.slice(2)) };
-    }),
-  };
-});
-const day = (date) => new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const day = (date) => !date ? "Not released yet" : new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const line = (s) => s.split("`").map((part, i) => (i % 2 ? <code key={i}>{part}</code> : part));
 
 /* ---------- The version number, written by the ferret ---------- */
@@ -28,9 +15,11 @@ const line = (s) => s.split("`").map((part, i) => (i % 2 ? <code key={i}>{part}<
 const DIGITS = {
   0: [150, (x) => `M${x} 200L${x + 72} 200C${x + 128} 200 ${x + 142} 160 ${x + 142} 110C${x + 142} 60 ${x + 124} 20 ${x + 75} 20C${x + 26} 20 ${x + 8} 60 ${x + 8} 110C${x + 8} 160 ${x + 22} 200 ${x + 78} 200L${x + 150} 200`],
   1: [130, (x) => `M${x} 200C${x + 44} 200 ${x + 62} 100 ${x + 84} 22L${x + 84} 170C${x + 84} 190 ${x + 92} 200 ${x + 110} 200L${x + 130} 200`],
+  // Up to the tip and back the same way.
+  2: [164, (x) => `M${x} 200L${x + 26} 200C${x + 72} 150 ${x + 146} 122 ${x + 146} 76C${x + 146} 42 ${x + 122} 20 ${x + 86} 20C${x + 54} 20 ${x + 32} 40 ${x + 26} 72C${x + 32} 40 ${x + 54} 20 ${x + 86} 20C${x + 122} 20 ${x + 146} 42 ${x + 146} 76C${x + 146} 122 ${x + 72} 150 ${x + 26} 200L${x + 164} 200`],
 };
 function Version({ version }) {
-  if (/[^01.]/.test(version)) return <div className="plain">{version}</div>;
+  if (/[^012.]/.test(version)) return <div className="plain">{version}</div>;
   let x = 30;
   const beads = [];
   const pieces = [...version].map((c) => {
@@ -48,12 +37,11 @@ function Version({ version }) {
 }
 
 /* ---------- One drawing for each area ---------- */
-const SPRING = { type: "spring", stiffness: 150, damping: 17 };
-const Box = ({ fill = "var(--sheet)", ...rest }) => <rect rx="6" fill={fill} stroke="#111413" strokeWidth="2.500" {...rest} />;
-const Bar = ({ x, y, w, ...rest }) => <rect x={x} y={y} width={w} height="6" rx="3" fill="#111413" opacity=".75" {...rest} />;
-const move = (on, to, from, delay = 0) => ({ initial: false, animate: on ? to : from, transition: { ...SPRING, delay } });
 
+// A version can have its own drawing for an area.
 const ART = {
+  "0.2.0 Files": PutBack,
+  "0.2.0 Cleanup": Grew,
   Launcher: (on) => (
     <>
       {[0, 1, 2].map((i) => <motion.g key={i} {...move(on, { y: 0 }, { y: -(i + 1) * 54 }, i * 0.08)}><Box x="50" y={124 + i * 54} width="340" height="46" fill={i ? "var(--sheet)" : "#7c9bff"} /><rect x="64" y={136 + i * 54} width="22" height="22" rx="5" fill="#1d4ed8" /><Bar x={100} y={144 + i * 54} w={[150, 190, 120][i]} /></motion.g>)}
@@ -112,17 +100,10 @@ const ART = {
   ),
 };
 
-function Drawing({ children }) {
-  const ref = useRef(null);
-  const seen = useInView(ref, { margin: "-25% 0px -25% 0px" });
-  const [over, setOver] = useState(false);
-  return <div ref={ref} className="drawing" aria-hidden="true" onPointerEnter={() => setOver(true)} onPointerLeave={() => setOver(false)}><svg viewBox="0 0 440 300">{children(seen !== over)}</svg></div>;
-}
-
 /* ---------- The page ---------- */
-function Group({ name, id, items, n, last }) {
+function Group({ version, name, id, items, n, last }) {
   const right = n % 2 === 1;
-  const art = ART[name];
+  const art = ART[`${version} ${name}`] ?? ART[name];
   return (
     <section className={`layer strata s${last ? 8 : Math.min(n + 1, 7)}${right ? " flip" : ""}${art ? "" : " bare"}`} id={id} data-place={name}>
       <Edge n={n} />
@@ -138,6 +119,8 @@ function Group({ name, id, items, n, last }) {
   );
 }
 
+const Groups = ({ release, last }) => release.groups.map((g, n) => <Group key={g.id} version={release.version} {...g} n={n} last={last && n === release.groups.length - 1} />);
+
 export function Changelog() {
   const [now, ...older] = RELEASES;
   const areas = now.groups.filter((g) => ART[g.name]);
@@ -146,19 +129,24 @@ export function Changelog() {
       <a className="skip" href={`#${now.groups[0].id}`}>Skip to content</a>
       <Header />
       <main>
-        <section className="sky release" id="top">
+        <section className="sky release" id="top" data-place={now.version}>
           <h1><span>Changelog</span> <span className="sr">Version {now.version}</span></h1>
           <Version version={now.version} />
           <div className="about">
-            <p><time dateTime={now.date}>{day(now.date)}</time>{line(now.about)} <a href={asset("#install")}>How to install it</a>.</p>
-            <nav aria-label="Areas"><p>{areas.reduce((sum, g) => sum + g.items.length, 0)} additions in {areas.length} areas</p><ul>{now.groups.map((g) => <li key={g.id}><a href={`#${g.id}`}>{g.name}</a></li>)}</ul></nav>
+            <p><time dateTime={now.date}>{day(now.date)}</time>{line(now.about)} <a href={asset("#install")}>{COMING ? `How to install ${VERSION}` : "How to install it"}</a>.</p>
+            <nav aria-label="Areas"><p>{areas.reduce((sum, g) => sum + g.items.length, 0)} additions in {areas.length} areas</p><ul>{now.groups.map((g) => <li key={g.id}><a href={`#${g.id}`}>{g.name}</a></li>)}{older.map((r) => <li key={r.version}><a href={`#v${r.version}`}>Earlier: {r.version}</a></li>)}</ul></nav>
           </div>
         </section>
-        {now.groups.map((g, n) => <Group key={g.id} {...g} n={n} last={n === now.groups.length - 1} />)}
-        {older.map((r) => (
-          <section className="layer older" key={r.version} id={`v${r.version}`} data-place={r.version}>
-            <div className="in"><h2>{r.version}</h2><p><time dateTime={r.date}>{day(r.date)}</time>{line(r.about)}</p>{r.groups.map((g) => <div key={g.id}><h3>{g.name}</h3><ul>{g.items.map((item) => <li key={item}>{line(item)}</li>)}</ul></div>)}</div>
-          </section>
+        <Groups release={now} last={!older.length} />
+        {older.map((r, i) => (
+          <div key={r.version}>
+            <section className="layer earlier" id={`v${r.version}`} data-place={r.version}>
+              <Edge n={2} />
+              <Way at={[62, 12]} phone={[92, 8]} /><Way at={[90, 50]} phone={[97, 55]} />
+              <div className="in"><h2>{r.version}</h2><p><time dateTime={r.date}>{day(r.date)}</time>{line(r.about)}{r.version === VERSION && <> <a href={asset("#install")}>How to install it</a>.</>}</p></div>
+            </section>
+            <Groups release={r} last={i === older.length - 1} />
+          </div>
         ))}
       </main>
       <footer className="layer end" data-place="End of changelog">

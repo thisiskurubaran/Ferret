@@ -60,29 +60,29 @@ pub struct MapView {
 }
 
 #[derive(Debug, Default, Clone)]
-struct Node {
-    name: String,
-    is_dir: bool,
+pub(super) struct Node {
+    pub(super) name: String,
+    pub(super) is_dir: bool,
     /// Tells a folder from another one that took its name. 0 for files.
     inode: u64,
-    bytes: u64,
+    pub(super) bytes: u64,
     files: u64,
     /// Folders in it that could not be read.
-    unreadable: u64,
-    children: Vec<Node>,
+    pub(super) unreadable: u64,
+    pub(super) children: Vec<Node>,
     /// Moved away since the map was made.
-    gone: bool,
+    pub(super) gone: bool,
 }
 
 /// A measured folder with everything below it.
 #[derive(Debug, Clone)]
 pub struct DiskMap {
-    root: PathBuf,
-    top: Node,
+    pub(super) root: PathBuf,
+    pub(super) top: Node,
     /// Folder looked at last.
     shown: PathBuf,
     /// When the map was last known to be right.
-    updated: i64,
+    pub(super) updated: i64,
     /// The same moment in the change history of the disk, if it has one.
     moment: Option<Moment>,
 }
@@ -185,6 +185,22 @@ impl<'a> Walk<'a> {
         }
         let meta = std::fs::symlink_metadata(path).ok()?;
         self.item(path, name, &meta, |e, name| self.measure(&e.path(), name))
+    }
+
+    /// Like [`Walk::measure`], and stops when `go_on` says so.
+    fn measure_while(
+        &self,
+        path: &Path,
+        name: String,
+        go_on: &(impl Fn() -> bool + Sync),
+    ) -> Option<Node> {
+        if self.ctl.is_cancelled() || !go_on() {
+            return None;
+        }
+        let meta = std::fs::symlink_metadata(path).ok()?;
+        self.item(path, name, &meta, |e, name| {
+            self.measure_while(&e.path(), name, go_on)
+        })
     }
 
     /// Measures one item whose details are known; `inside` measures what a folder holds.
@@ -389,6 +405,39 @@ impl Node {
     }
 }
 
+/// Space taken by the folders directly in `path` that are not in `known`. A map does not list
+/// them because they were small, so this takes no time. `None` when one of them holds so much
+/// now that measuring would take long.
+pub fn small_folders(
+    path: &Path,
+    known: &HashMap<String, u64>,
+    ctl: &Ctl,
+) -> Result<Option<HashMap<String, u64>>> {
+    /// More files than this are too many to count while a folder is shown.
+    const FEW: u64 = 50_000;
+    let walk = Walk::new(path, ctl)?;
+    let folders: Vec<String> = std::fs::read_dir(path)
+        .at(path)?
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|name| !known.contains_key(name))
+        .collect();
+    let few = || walk.files.load(Relaxed) < FEW;
+    let sizes = on_walkers(|| {
+        folders
+            .into_par_iter()
+            .filter(|_| few())
+            .filter_map(|name| {
+                let node = walk.measure_while(&path.join(&name), name.clone(), &few)?;
+                Some((name, node.bytes))
+            })
+            .collect()
+    });
+    ctl.check()?;
+    Ok(few().then_some(sizes))
+}
+
 impl DiskMap {
     /// Measures everything below `root` on the same disk. Reads names and sizes only.
     pub fn new(root: &Path, host: &dyn Host, ctl: &Ctl) -> Result<Self> {
@@ -434,6 +483,28 @@ impl DiskMap {
             updated,
             moment,
         }))
+    }
+
+    /// When the map was last known to be right, in seconds since 1970.
+    pub fn updated(&self) -> i64 {
+        self.updated
+    }
+
+    /// Whether the map is about the disk that `path` is on.
+    pub fn covers(&self, path: &Path) -> bool {
+        let disks = Path::new("/Volumes");
+        path.starts_with(&self.root) && (self.root.starts_with(disks) || !path.starts_with(disks))
+    }
+
+    /// Folders directly in `path` with the space they take, by name. Small ones are not among
+    /// them, see [`small_folders`]. `None` when the map does not have `path`.
+    pub fn sizes(&self, path: &Path) -> Option<HashMap<String, u64>> {
+        let mut node = &self.top;
+        for name in parts(&self.root, path)? {
+            node = node.children.iter().find(|c| c.folder(&name))?;
+        }
+        let inside = node.children.iter().filter(|c| c.is_dir && !c.gone);
+        Some(inside.map(|c| (c.name.clone(), c.bytes)).collect())
     }
 
     /// True when both are the same map at the same time.

@@ -1,5 +1,5 @@
 import { ChartPie, File, Folder, Layers } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { MapItem } from "../bindings/MapItem";
 import type { MapView } from "../bindings/MapView";
 import { reveal } from "../manager/state";
@@ -8,6 +8,7 @@ import { useLoad } from "../shared/hooks";
 import { api } from "../shared/ipc";
 import { attempt, change } from "../shared/store";
 import { Badge, Empty, ErrorBox, ProgressBar, Rows } from "../shared/ui";
+import { Growth } from "./Growth";
 import { choose, measure, openMap, show, stopMap, useMap } from "./mapStore";
 import { treemap } from "./treemap";
 
@@ -67,6 +68,7 @@ export function DiskMap() {
   const places = useLoad("places", api.places);
   const home = places.last?.[0]?.path ?? "";
   useEffect(() => void openMap(), []);
+  const [grew, setGrew] = useState(false);
   const measuring = busy === "measure";
   const look = (path: string) => void attempt(show(path));
   const open = (i: MapItem) => (i.is_dir ? look(i.path) : reveal([i.path]));
@@ -115,6 +117,25 @@ export function DiskMap() {
         </Empty>
       )}
       {view && (
+        <div role="tablist" aria-label="Disk map" className="segments">
+          <button role="tab" aria-selected={!grew} onClick={() => setGrew(false)}>
+            What Fills It
+          </button>
+          <button role="tab" aria-selected={grew} onClick={() => setGrew(true)}>
+            What Grew
+          </button>
+        </div>
+      )}
+      {view && grew && (
+        <Growth
+          updated={view.updated}
+          look={(path) => {
+            setGrew(false);
+            look(path);
+          }}
+        />
+      )}
+      {view && !grew && (
         <>
           <div className="row">
             <nav className="path grow" aria-label="Place in the map">

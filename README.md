@@ -17,20 +17,20 @@
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
-Ferret is written in Rust, with a React and TypeScript interface on Tauri 2. It was created by Kurubaran Anadhan.
+Ferret is written in Rust, with a React and TypeScript interface on Tauri 2. It was created by Kurubaran Anandhan.
 
-Version 0.1.0 is the first release. Most features are covered by tests, but some still need a check by hand. [STATUS.md](docs/STATUS.md) lists which is which.
+The current version is 0.2.0, and the [changelog](CHANGELOG.md) lists what is new. Most features are covered by tests, but some still need a check by hand. [STATUS.md](docs/STATUS.md) lists which is which.
 
 ## What it does
 
 | Area | Features |
 |---|---|
 | Launcher | Finds apps, files, settings and commands. Has a calculator, and puts what you use often and recently first. |
-| File manager | List, grid and column views, tabs, two panes, tags, Quick Look, bulk rename, compress and extract, with undo. |
+| File manager | List, grid and column views, tabs, two panes, tags, Quick Look, bulk rename, sharing, permissions, checksums, ZIP files with a password, PDF tools and Put Back from the Trash. File changes can be undone. |
 | Search | Names, and text inside documents, PDF files, code and pictures. Filters such as `kind:pdf`, `size:>10mb`, `modified:<7d` and `tag:work`. |
 | Organizing | Rules that sort files into folders, saved searches, and trails of files you used around the same time. |
 | Productivity | Clipboard history (off until you turn it on), snippets, a file shelf and window snapping. |
-| Cleanup | Junk, large and old files, duplicates, similar photos, a disk map and an app uninstaller. |
+| Cleanup | Junk, large and old files, duplicates, similar photos, broken links, a disk map that shows what grew, and an app uninstaller. |
 | Monitor | Processor, memory, disk and battery. |
 | Plugins | WebAssembly plugins with no access to your Mac until you approve it. |
 | Local AI | Search in your own words, tag suggestions and answers with sources, through Ollama. Optional. |
@@ -43,16 +43,16 @@ You need a Mac with Apple silicon and macOS 14 or later. Intel Macs have not bee
 
 1. Download the `.dmg` file from the [latest release](https://github.com/thisiskurubaran/Ferret/releases/latest).
 2. Open it and drag Ferret to Applications.
-3. Open Ferret. macOS blocks the first start, because Apple has not notarized this build yet. If you trust it, go to System Settings › Privacy & Security and choose Open Anyway.
+3. Open Ferret. macOS says that it came from the internet and asks whether you want to open it. Choose Open. Apple has checked and notarized the release.
 4. Follow the setup page. It asks for Full Disk Access and helps you give ⌘Space to Ferret.
 
 The release page has a SHA-256 checksum. To compare it with your download:
 
 ```bash
-shasum -a 256 ~/Downloads/Ferret_0.1.0_aarch64.dmg
+shasum -a 256 ~/Downloads/Ferret_0.2.0_aarch64.dmg
 ```
 
-If you would rather not run a build that is not notarized, build Ferret from source.
+You can also build Ferret from source. macOS does not treat your own build as notarized.
 
 ### Permissions
 
@@ -158,7 +158,7 @@ Bug reports, fixes, cleanup rules, plugins and better documentation are all usef
 
 ## License and trademarks
 
-Copyright © 2026 Kurubaran Anadhan and contributors.
+Copyright © 2026 Kurubaran Anandhan and contributors.
 
 Ferret is free software under the [GNU General Public License, version 3](LICENSE) (`GPL-3.0-only`). You may use, study, change and share it. If you give a changed version to others, you must keep the copyright notices, say what you changed, and offer its complete source code under the same license. You cannot turn it into a closed source product.
 

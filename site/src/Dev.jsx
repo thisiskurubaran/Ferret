@@ -43,7 +43,7 @@ export function Dev() {
         <div className="pair" id="build">
           <div className="say">
             <h3>Build it from source</h3>
-            <p>You don’t need this to use Ferret. To build it, you need Xcode Command Line Tools, Rust, Node.js and pnpm. Other Macs block a build that Apple hasn’t notarized.</p>
+            <p>You don’t need this to use Ferret. To build it, you need Xcode Command Line Tools, Rust, Node.js and pnpm. Other Macs block a build you made yourself, because Apple hasn’t notarized it.</p>
             <p className="links"><a href={doc("docs/ARCHITECTURE.md")}>Architecture</a><a href={doc("docs/DEVELOPMENT.md")}>Development guide</a><a href={doc("docs/PLUGINS.md")}>Plugin API</a><a href={doc("docs/STATUS.md")}>What’s verified</a></p>
           </div>
           <Build />

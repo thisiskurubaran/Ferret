@@ -33,6 +33,12 @@ pub enum Action {
     Evict,
     /// Deleted `src` from the Trash for good.
     Delete,
+    /// Wrote alias `dst` that leads to `src`.
+    MakeAlias,
+    /// Created file `dst`, from template `src` if there is one.
+    CreateFile,
+    /// Changed who may read or change `src`; the old permissions are in `meta`.
+    SetAccess,
 }
 
 /// Progress of a step.
@@ -150,7 +156,8 @@ impl Journal {
                batch INTEGER NOT NULL REFERENCES batches(id) ON DELETE CASCADE,
                action TEXT NOT NULL, src TEXT, dst TEXT, partial TEXT,
                state TEXT NOT NULL, meta TEXT, error TEXT);
-             CREATE INDEX IF NOT EXISTS steps_batch ON steps(batch);",
+             CREATE INDEX IF NOT EXISTS steps_batch ON steps(batch);
+             CREATE INDEX IF NOT EXISTS steps_dst ON steps(dst);",
         )?;
         Ok(Self {
             conn: Mutex::new(conn),
@@ -229,6 +236,40 @@ impl Journal {
             ],
         )?;
         Ok(t.commit()?)
+    }
+
+    /// Where the item that is now at `path` in the Trash was before. `inode` tells it from
+    /// another one that got the same name later.
+    pub fn trashed_from(&self, path: &Path, inode: u64) -> Result<Option<PathBuf>> {
+        let c = self.conn.lock();
+        let found: Option<(Option<String>, Option<String>)> = c
+            .query_row(
+                "SELECT src,meta FROM steps WHERE dst=? AND action=? AND state IN ('done','undone')
+                 ORDER BY id DESC LIMIT 1",
+                params![text(Some(path)), enc(Action::Trash)],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        Ok(found.and_then(|(src, meta)| {
+            // Older versions of Ferret did not note the inode.
+            let same = meta.is_none_or(|m| m == inode.to_string());
+            src.filter(|_| same).map(PathBuf::from)
+        }))
+    }
+
+    /// Records that the item at `path` left the Trash, so that undoing the step that put it
+    /// there has nothing to do any more.
+    pub fn set_returned(&self, path: &Path) -> Result<()> {
+        self.conn.lock().execute(
+            "UPDATE steps SET state=? WHERE dst=? AND action=? AND state=?",
+            params![
+                enc(StepState::Undone),
+                text(Some(path)),
+                enc(Action::Trash),
+                enc(StepState::Done)
+            ],
+        )?;
+        Ok(())
     }
 
     /// Updates a batch's state.

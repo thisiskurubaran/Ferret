@@ -1,6 +1,6 @@
 # Trademarks
 
-"Ferret", as the name of this app, and the Ferret logo are trademarks of Kurubaran Anadhan. They are not registered. The logo is in `design/` and in `src-tauri/icons/`.
+"Ferret", as the name of this app, and the Ferret logo are trademarks of Kurubaran Anandhan. They are not registered. The logo is in `design/` and in `src-tauri/icons/`.
 
 The GPL covers the code. It gives no right to use the name or logo as your own, and section 7(e) of the license allows that limit. The rules below exist so that people can tell the original app from changed versions.
 
@@ -14,7 +14,7 @@ The GPL covers the code. It gives no right to use the name or logo as your own, 
 ## Please do not
 
 - Release a changed version under the name Ferret, or under a name or logo that is easily confused with it.
-- Suggest that Kurubaran Anadhan or this project made, checked or supports your version.
+- Suggest that Kurubaran Anandhan or this project made, checked or supports your version.
 - Use the name or logo for another product, a company, a domain or a social media account that looks official.
 - Register the name or logo, or something close to it, as a trademark.
 
@@ -25,7 +25,7 @@ The GPL covers the code. It gives no right to use the name or logo as your own, 
 3. Change `productName` and `identifier` in `src-tauri/tauri.conf.json`, and `BUNDLE_ID` in `src-tauri/src/main.rs`. The identifier `app.ferret.io` belongs to this app, and two apps that share it would also share data and permissions.
 4. Keep the copyright notices, and say that your app is based on Ferret.
 
-"Based on Ferret by Kurubaran Anadhan" is fine.
+"Based on Ferret by Kurubaran Anandhan" is fine.
 
 ## Names of others
 
