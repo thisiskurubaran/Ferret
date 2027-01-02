@@ -2,6 +2,7 @@
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useEffect, useLayoutEffect } from "react";
+import { VERSION } from "./releases.js";
 
 gsap.registerPlugin(ScrollTrigger);
 // Follow the clock even when frames are scarce, so the ferret never lags behind the page.
@@ -9,16 +10,14 @@ gsap.ticker.lagSmoothing(0);
 export { gsap, ScrollTrigger };
 
 export const REPO = "https://github.com/thisiskurubaran/Ferret";
-// The published file and its checksum. Change both with each release.
-export const DMG = `${REPO}/releases/download/v0.1.0/Ferret_0.1.0_aarch64.dmg`;
-export const SUM = "a1b8d0dc28bb3ebe7b14d69923d91aedfe3ed86c58b3c07e4a36df093a8d4d9f";
+export const DMG = `${REPO}/releases/download/v${VERSION}/Ferret_${VERSION}_aarch64.dmg`;
 export const DOWNLOAD = `${REPO}/releases/latest`;
 export const doc = (path) => `${REPO}/blob/main/${path}`;
 export const asset = (path) => import.meta.env.BASE_URL + path;
 export const MOVES = "(prefers-reduced-motion: no-preference)";
 export const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-export const Rights = () => <p className="note">© 2026 Kurubaran Anadhan and contributors. The code is under <a href={doc("COPYRIGHT.md")}>GPL-3.0-only</a>, and version 0.1.0 is under MIT. <a href={asset("licenses.txt")}>Licenses of libraries and fonts</a>.</p>;
+export const Rights = () => <p className="note">© 2026 Kurubaran Anandhan and contributors. The code is under <a href={doc("COPYRIGHT.md")}>GPL-3.0-only</a>, and version 0.1.0 is under MIT. <a href={asset("licenses.txt")}>Licenses of libraries and fonts</a>.</p>;
 
 /** The head from design/icon.svg. */
 export function Head(props) {

@@ -6,6 +6,7 @@ use crate::state::AppState;
 use ferret_core::journal::{Batch, Step};
 use ferret_core::ops::{self, Confirmation, OpRequest, Outcome, Plan, RenameSpec};
 use std::path::PathBuf;
+use std::sync::atomic::Ordering::Relaxed;
 use tauri::{AppHandle, State};
 
 /// Describes what a request would do. Changes nothing.
@@ -31,6 +32,7 @@ pub fn op_execute(
     let out = state.task(&app, task, |ctl| {
         Ok(state.engine.execute(&plan, &confirmation, ctl)?)
     })?;
+    state.map_stale.store(true, Relaxed);
     events::send(&app, "history-changed", ());
     Ok(out)
 }
@@ -60,6 +62,7 @@ pub fn op_undo(
         }
     };
     let out = state.task(&app, task, |ctl| Ok(state.engine.undo(batch, ctl)?))?;
+    state.map_stale.store(true, Relaxed);
     events::send(&app, "history-changed", ());
     Ok(out)
 }

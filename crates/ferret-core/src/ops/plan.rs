@@ -1,4 +1,6 @@
-use super::{Clash, Engine, OpRequest, Plan, PlanItem, Stamp, StoredPlan, archive, rename};
+use super::{
+    Clash, Details, Engine, OpRequest, Plan, PlanItem, Stamp, StoredPlan, access, archive, rename,
+};
 use crate::error::IoContext;
 use crate::files::{self, split_name, tree_size, unique_path_avoiding, validate_name};
 use crate::journal::Action;
@@ -129,7 +131,10 @@ impl Builder<'_> {
                 return Err(CoreError::Invalid("Paths must be absolute.".into()));
             }
             self.stamps.insert(id, Stamp::of(src)?);
-            if action != Action::SetTags {
+            if !matches!(
+                action,
+                Action::SetTags | Action::SetAccess | Action::MakeAlias
+            ) {
                 (bytes, count) = tree_size(src, self.ctl)?;
             }
         }
@@ -148,6 +153,22 @@ impl Builder<'_> {
             clash,
             reason,
         });
+        Ok(())
+    }
+
+    /// Adds the creation of `dir` and of the folders above it that are missing.
+    fn create_missing(&mut self, dir: &Path, known: &mut HashSet<PathBuf>) -> Result<()> {
+        let mut missing: Vec<_> = dir
+            .ancestors()
+            .take_while(|a| !a.exists())
+            .map(Path::to_path_buf)
+            .collect();
+        missing.reverse();
+        for dir in missing {
+            if known.insert(dir.clone()) {
+                self.push(Action::CreateFolder, None, Some(dir), None)?;
+            }
+        }
         Ok(())
     }
 
@@ -232,8 +253,7 @@ impl Engine {
             targets: HashSet::new(),
             warnings: vec![],
         };
-        let mut new_tags = vec![];
-        let mut conversion = None;
+        let mut details = Details::default();
         let title = match request {
             OpRequest::Copy { sources, dest_dir } => {
                 require_dir(&dest_dir)?;
@@ -285,18 +305,7 @@ impl Engine {
                         if m.dest_dir.starts_with(&m.source) {
                             refuse_inside_itself(&m.source, &m.source)?;
                         }
-                        let mut missing: Vec<_> = m
-                            .dest_dir
-                            .ancestors()
-                            .take_while(|a| !a.exists())
-                            .map(Path::to_path_buf)
-                            .collect();
-                        missing.reverse();
-                        for dir in missing {
-                            if new_dirs.insert(dir.clone()) {
-                                b.push(Action::CreateFolder, None, Some(dir), None)?;
-                            }
-                        }
+                        b.create_missing(&m.dest_dir, &mut new_dirs)?;
                     }
                     let target = b.target(&m.dest_dir, name_of(&m.source)?);
                     b.push(
@@ -365,7 +374,12 @@ impl Engine {
                 sources,
                 dest_dir,
                 name,
+                password,
             } => {
+                if password.as_ref().is_some_and(|p| p.reveal().is_empty()) {
+                    return Err(CoreError::Invalid("A password is required.".into()));
+                }
+                details.password = password;
                 require_dir(&dest_dir)?;
                 let sources = outermost(sources);
                 let name = if name.to_lowercase().ends_with(".zip") {
@@ -383,9 +397,18 @@ impl Engine {
                 }
                 format!("Compress to “{name}”")
             }
-            OpRequest::Extract { archive, dest_dir } => {
+            OpRequest::Extract {
+                archive,
+                dest_dir,
+                password,
+            } => {
                 require_dir(&dest_dir)?;
-                archive::Format::of(&archive)?;
+                match archive::lock(&archive, password.as_ref())? {
+                    archive::Lock::Needed => return Err(CoreError::PasswordNeeded),
+                    archive::Lock::Wrong => return Err(CoreError::WrongPassword),
+                    archive::Lock::None | archive::Lock::Open => {}
+                }
+                details.password = password;
                 let name = name_of(&archive)?.to_string_lossy().into_owned();
                 let stem = split_name(&name).0.to_owned();
                 b.push(
@@ -403,6 +426,101 @@ impl Engine {
                     b.push(Action::Trash, Some(p), None, reasons.get(p).cloned())?;
                 }
                 plural(paths.len(), "Move to Trash:")
+            }
+            OpRequest::PutBack { paths } => {
+                let (mut new_dirs, mut unknown) = (HashSet::new(), vec![]);
+                for p in outermost(paths) {
+                    let Some(origin) = self.origin(&p)? else {
+                        unknown.push(name_of(&p)?.to_string_lossy().into_owned());
+                        continue;
+                    };
+                    let dir = origin.parent().unwrap_or(&origin);
+                    b.create_missing(dir, &mut new_dirs)?;
+                    let target = b.target(dir, name_of(&origin)?);
+                    b.push(Action::Move, Some(&p), Some(target), None)?;
+                }
+                let note = match unknown.as_slice() {
+                    [] => None,
+                    [one] => Some(format!("It is not known where “{one}” was before.")),
+                    many => Some(format!(
+                        "It is not known where {} items were before.",
+                        many.len()
+                    )),
+                };
+                if let Some(note) = note {
+                    let note = format!("{note} Drag what you need out of the Trash instead.");
+                    if b.items.is_empty() {
+                        return Err(CoreError::Invalid(note));
+                    }
+                    b.warnings.push(note);
+                }
+                let moved = b.items.iter().filter(|i| i.action == Action::Move).count();
+                plural(moved, "Put Back")
+            }
+            OpRequest::MakeAlias { paths } => {
+                for p in &paths {
+                    let name = name_of(p)?.to_string_lossy();
+                    let taken =
+                        |t: &PathBuf| b.targets.contains(t) || std::fs::symlink_metadata(t).is_ok();
+                    // The number goes last: what follows the dot is no extension here.
+                    let target = std::iter::once(format!("{name} alias"))
+                        .chain((2..).map(|n| format!("{name} alias {n}")))
+                        .map(|n| p.with_file_name(n))
+                        .find(|t| !taken(t))
+                        .ok_or_else(|| CoreError::Invalid("No free name was found.".into()))?;
+                    b.targets.insert(target.clone());
+                    b.push(Action::MakeAlias, Some(p), Some(target), None)?;
+                }
+                plural(paths.len(), "Make Alias:")
+            }
+            OpRequest::NewFile {
+                parent,
+                name,
+                template,
+            } => {
+                require_dir(&parent)?;
+                validate_name(&name)?;
+                let target = files::unique_path(&parent.join(&name));
+                let title = format!("Create “{}”", name_of(&target)?.to_string_lossy());
+                b.push(Action::CreateFile, template.as_deref(), Some(target), None)?;
+                title
+            }
+            OpRequest::SetAccess {
+                paths,
+                access,
+                inside,
+            } => {
+                let paths = if inside { outermost(paths) } else { paths };
+                let mut closed = 0;
+                for p in &paths {
+                    guard(p)?;
+                    let (changed, unread) = access::changes(p, &access, inside, ctl)?;
+                    closed += unread;
+                    if changed.is_empty() {
+                        continue;
+                    }
+                    b.push(Action::SetAccess, Some(p), None, None)?;
+                    if let Some(last) = b.items.last_mut() {
+                        last.files = changed.len() as u64;
+                    }
+                }
+                if closed > 0 {
+                    b.warnings.push(format!(
+                        "{closed} folder{} could not be opened. What is inside stays as it is.",
+                        if closed == 1 { "" } else { "s" }
+                    ));
+                }
+                if !access.owner.read {
+                    b.warnings
+                        .push("The owner will not be able to open this any more.".into());
+                }
+                if b.items.is_empty() {
+                    return Err(CoreError::Invalid(
+                        "The permissions are already like this.".into(),
+                    ));
+                }
+                details.access = Some((access, inside));
+                plural(b.items.len(), "Change permissions:")
             }
             OpRequest::EmptyTrash => {
                 let (items, mut errors) = self.in_trash();
@@ -431,7 +549,7 @@ impl Engine {
                 for p in &paths {
                     b.push(Action::SetTags, Some(p), None, None)?;
                 }
-                new_tags = tags;
+                details.tags = tags;
                 plural(paths.len(), "Tag")
             }
             OpRequest::Sync { copies } => {
@@ -465,7 +583,17 @@ impl Engine {
                     }
                 }
                 let mut joined = None;
+                let mut work = vec![];
                 for s in &sources {
+                    if !to.needs_pages() {
+                        work.push((s, to.clone(), 1));
+                        continue;
+                    }
+                    let parts = to.parts(self.platform.pdf_pages(s)?)?;
+                    let n = parts.len() as u64;
+                    work.extend(parts.into_iter().map(|p| (s, p, n)));
+                }
+                for (s, to, parts) in work {
                     let source_name = name_of(s)?.to_string_lossy().into_owned();
                     let name = to.name(split_name(&source_name).0);
                     validate_name(&name)?;
@@ -482,14 +610,21 @@ impl Engine {
                     };
                     joined = Some(target.clone());
                     b.push(Action::Convert, Some(s), Some(target), None)?;
+                    if let Some(last) = b.items.last_mut() {
+                        last.bytes = last.bytes.div_ceil(parts);
+                        details.parts.insert(last.id, to);
+                    }
                 }
                 let title = match (&to, &joined) {
                     (super::Conversion::MergePdf { .. }, Some(t)) => {
                         format!("Merge into “{}”", name_of(t)?.to_string_lossy())
                     }
+                    (super::Conversion::SplitPdf { .. }, _) => {
+                        format!("Split into {} PDFs", b.items.len())
+                    }
                     _ => plural(sources.len(), "Convert"),
                 };
-                conversion = Some(to);
+                details.conversion = Some(to);
                 title
             }
             OpRequest::Evict { paths } => {
@@ -537,8 +672,7 @@ impl Engine {
         Ok(self.keep(StoredPlan {
             plan,
             stamps: b.stamps,
-            tags: new_tags,
-            conversion,
+            details,
         }))
     }
 
@@ -592,7 +726,7 @@ impl Engine {
             let same = self.platform.same_volume(src, existing)?;
             let writes = match item.action {
                 Action::Copy | Action::Move => !same,
-                Action::Compress | Action::Extract | Action::Convert => true,
+                Action::Compress | Action::Extract | Action::Convert | Action::CreateFile => true,
                 _ => false,
             };
             if writes {

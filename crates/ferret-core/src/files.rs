@@ -122,6 +122,8 @@ pub struct Entry {
     pub is_package: bool,
     /// True for symbolic links.
     pub is_symlink: bool,
+    /// True for aliases made by Finder or Ferret.
+    pub is_alias: bool,
     /// True when hidden by a leading dot or by its flag.
     pub hidden: bool,
     /// True when the contents are only in iCloud.
@@ -144,6 +146,10 @@ pub struct FileInfo {
     pub entry: Entry,
     /// Permission bits, for example `rwxr-xr-x`.
     pub permissions: String,
+    /// The same bits as a number.
+    pub mode: u32,
+    /// True when the user is the owner, who may change the permissions.
+    pub owned: bool,
     /// Numeric owner.
     pub uid: u32,
     /// Numeric group.
@@ -182,6 +188,18 @@ pub fn is_hidden(path: &Path, meta: &Metadata) -> bool {
     path.file_name()
         .is_some_and(|n| n.to_string_lossy().starts_with('.'))
         || meta.st_flags() & UF_HIDDEN != 0
+}
+
+/// True for alias files, which lead to their original even after it was moved.
+pub fn is_alias(path: &Path, meta: &Metadata) -> bool {
+    const FLAG: u8 = 0x80;
+    // The flags are in bytes 8 and 9 of what Finder notes about a file.
+    meta.is_file()
+        && xattr::get(path, "com.apple.FinderInfo")
+            .ok()
+            .flatten()
+            .and_then(|info| info.get(8).copied())
+            .is_some_and(|flags| flags & FLAG != 0)
 }
 
 /// True for packages in which an app keeps its own files, such as a photo library. What is
@@ -257,6 +275,7 @@ impl Entry {
             is_dir,
             is_package: is_dir && is_package_name(path),
             is_symlink,
+            is_alias: is_alias(path, meta),
             hidden: is_hidden(path, meta),
             in_cloud_only: is_dataless(meta),
             size: if is_dir { 0 } else { meta.len() },
@@ -310,6 +329,8 @@ pub fn info(path: &Path) -> Result<FileInfo> {
     Ok(FileInfo {
         entry: Entry::from_meta(path, &meta),
         permissions,
+        mode: mode & 0o7777,
+        owned: meta.uid() == rustix::process::getuid().as_raw(),
         uid: meta.uid(),
         gid: meta.gid(),
         accessed: unix(meta.accessed()),

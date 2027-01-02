@@ -65,10 +65,13 @@ function NameField({ entry }: { entry: Entry }) {
 
 const Badge = ({ e }: { e: Entry }) => (
   <>
-    {e.is_symlink && <Link2 size={12} aria-label="Alias" />}
+    {(e.is_symlink || e.is_alias) && <Link2 size={12} aria-label="Alias" />}
     {e.in_cloud_only && <CloudDownload size={12} aria-label="In iCloud, not downloaded" />}
   </>
 );
+
+/** A folder whose size is not known has -1, and an app that was not measured yet has 0. */
+const sizeOf = (e: Entry) => (e.size < 0 || (e.is_package && !e.size) ? "–" : bytes(e.size));
 
 const HEADS: [SortKey, string][] = [
   ["name", "Name"],
@@ -226,7 +229,7 @@ export function FileView(p: Props) {
         {p.layout === "list" && (
           <>
             <span className="muted">{date(entry.modified)}</span>
-            <span className="muted num">{folder || (entry.is_package && !entry.size) ? "–" : bytes(entry.size)}</span>
+            <span className="muted num">{sizeOf(entry)}</span>
             <span className="muted ellipsis">{kindOf(entry)}</span>
           </>
         )}

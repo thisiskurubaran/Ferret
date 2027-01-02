@@ -4,10 +4,12 @@ use crate::error::{UiError, UiResult};
 use crate::state::{AppState, expand, on_main};
 use crate::{events, windows};
 use ferret_core::CoreError;
+use ferret_core::checksum::{self, Checksums};
 use ferret_core::compare::{self, Comparison};
 use ferret_core::files::{self, Entry, FileInfo, now};
 use ferret_core::git::{self, Project};
 use ferret_core::index::FolderWatcher;
+use ferret_core::ops::{self, Lock, Secret};
 use ferret_core::platform::Platform;
 use ferret_core::task::Ctl;
 use ferret_macos::pasteboard::{self, Content};
@@ -28,6 +30,16 @@ pub struct Place {
     /// Name.
     pub name: String,
     /// Folder.
+    pub path: PathBuf,
+}
+
+/// A file that new files can start from.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct Template {
+    /// File name.
+    pub name: String,
+    /// File.
     pub path: PathBuf,
 }
 
@@ -389,4 +401,74 @@ pub fn compare_folders(
     state.task(&app, task, |ctl| {
         Ok(compare::compare(&left, &right, contents, ctl)?)
     })
+}
+
+/// The original of an alias.
+#[tauri::command(async)]
+pub fn resolve_alias(path: PathBuf) -> UiResult<Entry> {
+    Ok(Entry::read(&ferret_macos::alias::original(&path)?)?)
+}
+
+/// Opens the share menu of macOS at a point of the window.
+#[tauri::command(async)]
+pub fn share(app: AppHandle, paths: Vec<PathBuf>, x: f64, y: f64) -> UiResult<()> {
+    on_main(&app, move || ferret_macos::share::show(&paths, x, y))??;
+    Ok(())
+}
+
+/// Opens the AirDrop window.
+#[tauri::command(async)]
+pub fn air_drop(app: AppHandle, paths: Vec<PathBuf>) -> UiResult<()> {
+    on_main(&app, move || ferret_macos::share::air_drop(&paths))??;
+    Ok(())
+}
+
+/// Checksums of a file.
+#[tauri::command(async)]
+pub fn checksums(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: PathBuf,
+    task: String,
+) -> UiResult<Checksums> {
+    state.task(&app, task, |ctl| Ok(checksum::of(&path, ctl)?))
+}
+
+/// Whether an archive has a password, and whether the given one fits.
+#[tauri::command(async)]
+pub fn archive_lock(path: PathBuf, password: Option<Secret>) -> UiResult<Lock> {
+    Ok(ops::archive_lock(&path, password.as_ref())?)
+}
+
+/// Number of pages of a PDF.
+#[tauri::command(async)]
+pub fn pdf_pages(path: PathBuf) -> UiResult<u32> {
+    Ok(MacPlatform.pdf_pages(&path)?)
+}
+
+fn templates_folder(state: &AppState) -> UiResult<PathBuf> {
+    let folder = state.data.join("Templates");
+    std::fs::create_dir_all(&folder).map_err(|e| CoreError::io(&folder, e))?;
+    Ok(folder)
+}
+
+/// The user's own templates.
+#[tauri::command(async)]
+pub fn templates(state: State<'_, AppState>) -> UiResult<Vec<Template>> {
+    let mut all: Vec<Template> = files::list_dir(&templates_folder(&state)?, false)?
+        .into_iter()
+        .filter(|e| !e.is_dir)
+        .map(|e| Template {
+            name: e.name,
+            path: e.path,
+        })
+        .collect();
+    all.sort_by_key(|t| t.name.to_lowercase());
+    Ok(all)
+}
+
+/// Folder where the user puts templates.
+#[tauri::command(async)]
+pub fn templates_path(state: State<'_, AppState>) -> UiResult<PathBuf> {
+    templates_folder(&state)
 }

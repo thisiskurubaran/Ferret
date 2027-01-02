@@ -7,16 +7,20 @@
 //! 4. [`Engine::undo`] reverses a batch; [`Engine::recover`] repairs one that was
 //!    interrupted by a crash.
 
+mod access;
 mod archive;
 mod convert;
 mod copy;
 mod delete;
+mod origin;
 mod plan;
 pub use plan::free_space;
 mod rename;
 mod run;
 
-pub use convert::{Conversion, ImageFormat};
+pub use access::{Access, Rights};
+pub use archive::{Lock, lock as archive_lock};
+pub use convert::{Conversion, ImageFormat, Pages};
 pub use plan::is_protected;
 pub use rename::{CaseChange, RenameSpec, preview as preview_rename};
 
@@ -51,6 +55,30 @@ pub struct SyncPair {
     pub source: PathBuf,
     /// Path it gets. An item already there goes to the Trash if the user agrees.
     pub target: PathBuf,
+}
+
+/// A password. It is never shown in logs and never stored.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(transparent)]
+#[ts(export)]
+pub struct Secret(String);
+
+impl Secret {
+    /// Wraps a password.
+    pub fn new(password: impl Into<String>) -> Self {
+        Self(password.into())
+    }
+
+    /// The password itself.
+    pub(crate) fn reveal(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Debug for Secret {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Secret(…)")
+    }
 }
 
 /// A change the user asked for.
@@ -111,6 +139,10 @@ pub enum OpRequest {
         dest_dir: PathBuf,
         /// Archive name; `.zip` is added when missing.
         name: String,
+        /// Encrypts the contents with AES-256.
+        #[serde(default)]
+        #[ts(optional)]
+        password: Option<Secret>,
     },
     /// Unpack an archive into a new folder.
     Extract {
@@ -118,6 +150,10 @@ pub enum OpRequest {
         archive: PathBuf,
         /// Parent of the new folder.
         dest_dir: PathBuf,
+        /// Password of an encrypted archive.
+        #[serde(default)]
+        #[ts(optional)]
+        password: Option<Secret>,
     },
     /// Move items to the Trash.
     Trash {
@@ -126,6 +162,34 @@ pub enum OpRequest {
         /// Reason per path, for example the cleanup rule.
         #[serde(default)]
         reasons: HashMap<PathBuf, String>,
+    },
+    /// Move items from the Trash to where they were before.
+    PutBack {
+        /// Items directly in the Trash.
+        paths: Vec<PathBuf>,
+    },
+    /// Write an alias next to each item.
+    MakeAlias {
+        /// Items.
+        paths: Vec<PathBuf>,
+    },
+    /// Create a file.
+    NewFile {
+        /// Folder.
+        parent: PathBuf,
+        /// Name. A free one is used when it is taken.
+        name: String,
+        /// File to start from. Without one the new file is empty.
+        template: Option<PathBuf>,
+    },
+    /// Change who may read and change items.
+    SetAccess {
+        /// Items.
+        paths: Vec<PathBuf>,
+        /// New permissions.
+        access: Access,
+        /// Also for everything inside folders.
+        inside: bool,
     },
     /// Delete everything in the Trash for good. This cannot be undone.
     EmptyTrash,
@@ -287,11 +351,22 @@ pub(crate) struct Stamp {
     file: Option<(u64, i64, i64)>,
 }
 
+/// What an operation needs besides the items of its preview.
+#[derive(Default)]
+pub(crate) struct Details {
+    pub tags: Vec<Tag>,
+    pub conversion: Option<Conversion>,
+    /// Pages for single items of a split PDF.
+    pub parts: HashMap<u32, Conversion>,
+    pub password: Option<Secret>,
+    /// New permissions, and whether they are for everything inside too.
+    pub access: Option<(Access, bool)>,
+}
+
 pub(crate) struct StoredPlan {
     pub plan: Plan,
     pub stamps: HashMap<u32, Stamp>,
-    pub tags: Vec<Tag>,
-    pub conversion: Option<Conversion>,
+    pub details: Details,
 }
 
 const MAX_OPEN_PLANS: usize = 32;

@@ -478,3 +478,13 @@ html.launcher-window, html.launcher-window body { background: transparent; }
 .row > .path { padding-left: 0; }
 .plan-row .group [aria-pressed="true"] { background: var(--select); color: var(--accent); }
 .map-state { text-align: right; }
+
+button.textlink { border: 0; background: none; padding: 0; min-height: 0; color: var(--accent); font-weight: 450; }
+button.textlink:hover:not(:disabled) { background: none; text-decoration: underline; }
+.sum { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; gap: 12px; align-items: center; margin-bottom: 12px; }
+.sum code { word-break: break-all; user-select: text; font-size: 12px; }
+.access { display: flex; flex-direction: column; gap: 10px; padding: 10px 0; }
+.access table { width: 100%; border: 0; background: none; }
+.access :is(th, td) { position: static; padding: 4px 0; font-weight: 450; background: none; border: 0; white-space: nowrap; }
+.access td, .access thead th + th { text-align: center; }
+.access td .check { justify-content: center; }

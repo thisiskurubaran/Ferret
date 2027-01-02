@@ -2,7 +2,7 @@
 
 use crate::{MacError, Result};
 use ferret_core::files::{FileKind, extension};
-use ferret_core::ops::{Conversion, ImageFormat};
+use ferret_core::ops::{Conversion, ImageFormat, Pages};
 use ferret_core::task::Ctl;
 use objc2::AnyThread;
 use objc2::rc::{Retained, autoreleasepool};
@@ -244,6 +244,51 @@ fn document(path: &Path) -> Result<Retained<PDFDocument>> {
     }
 }
 
+/// Number of pages of a PDF.
+pub(crate) fn pages(path: &Path) -> ferret_core::Result<u32> {
+    autoreleasepool(|_| {
+        // SAFETY: the document was just opened and only used on this thread.
+        let n = unsafe { document(path)?.pageCount() };
+        u32::try_from(n).map_err(|_| unreadable(path).into())
+    })
+}
+
+/// Copies some pages of a PDF into a new one.
+fn some_pages(path: &Path, wanted: Pages, out: &Path, ctl: &Ctl) -> ferret_core::Result<bool> {
+    let doc = document(path)?;
+    // SAFETY: a plain initializer.
+    let new = unsafe { PDFDocument::init(PDFDocument::alloc()) };
+    for n in wanted.from..=wanted.to {
+        ctl.check()?;
+        // SAFETY: a page that is not there gives `None`, and the copy belongs to nobody.
+        unsafe {
+            let page = doc
+                .pageAtIndex(n.saturating_sub(1) as usize)
+                .ok_or_else(|| unreadable(path))?;
+            new.insertPage_atIndex(&page.copy(), new.pageCount());
+        }
+    }
+    // SAFETY: the URL is a valid file URL, and `doc` is alive while its pages are written.
+    Ok(unsafe { new.writeToURL(&crate::url(out)) })
+}
+
+/// Writes the PDF with some or all pages turned to the right.
+fn turned(path: &Path, degrees: u32, wanted: Option<Pages>, out: &Path) -> Result<bool> {
+    let doc = document(path)?;
+    // SAFETY: all indexes are below the page count, and everything stays on this thread.
+    unsafe {
+        for n in 0..doc.pageCount() {
+            let number = n as u32 + 1;
+            if wanted.is_none_or(|w| (w.from..=w.to).contains(&number))
+                && let Some(page) = doc.pageAtIndex(n)
+            {
+                page.setRotation((page.rotation() + degrees as isize).rem_euclid(360));
+            }
+        }
+        Ok(doc.writeToURL(&crate::url(out)))
+    }
+}
+
 fn merge(sources: &[PathBuf], out: &Path, ctl: &Ctl) -> ferret_core::Result<bool> {
     // SAFETY: a plain initializer.
     let all = unsafe { PDFDocument::init(PDFDocument::alloc()) };
@@ -404,15 +449,22 @@ pub(crate) fn convert(
         .ok_or_else(|| ferret_core::CoreError::Invalid("Nothing is selected.".into()))?;
     autoreleasepool(|_| match to {
         Conversion::Image { format, max_side } => Ok(picture(first, *format, *max_side, out)?),
-        Conversion::MergePdf { .. } => {
-            if merge(sources, out, ctl)? {
-                Ok(())
-            } else {
-                Err(unwritable().into())
-            }
-        }
+        Conversion::MergePdf { .. } => written(merge(sources, out, ctl)?),
         Conversion::SearchablePdf => searchable(first, out, ctl),
+        Conversion::PdfPages { pages } => written(some_pages(first, *pages, out, ctl)?),
+        Conversion::RotatePdf { degrees, pages } => written(turned(first, *degrees, *pages, out)?),
+        Conversion::SplitPdf { .. } => Err(ferret_core::CoreError::Invalid(
+            "A split needs a preview with its parts.".into(),
+        )),
     })
+}
+
+fn written(done: bool) -> ferret_core::Result<()> {
+    if done {
+        Ok(())
+    } else {
+        Err(unwritable().into())
+    }
 }
 
 /// True for pictures ImageIO reads as pixels.

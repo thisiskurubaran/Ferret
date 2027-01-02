@@ -2,9 +2,11 @@ import { ArrowLeft, ArrowRight, ArrowUp, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AppRef } from "../bindings/AppRef";
 import type { Entry } from "../bindings/Entry";
+import type { FolderSizes } from "../bindings/FolderSizes";
 import { ancestors, folderName, count, isInside, isTrash, parentOf } from "../shared/format";
+import { measure, useMap } from "../cleanup/mapStore";
 import { useLoad, usePackageSizes } from "../shared/hooks";
-import { api } from "../shared/ipc";
+import { api, newTask } from "../shared/ipc";
 import { Menu } from "../shared/Menu";
 import { useApp } from "../shared/store";
 import { CloseButton, Empty, ErrorBox, IconButton } from "../shared/ui";
@@ -26,6 +28,8 @@ import {
   useManager,
 } from "./state";
 
+const NO_SIZES: FolderSizes = { sizes: {}, mapped: true };
+
 function useFolder(path: string, tab: Tab) {
   const hidden = useApp((s) => s.settings?.show_hidden ?? false);
   const loaded = useLoad(`${hidden ? 1 : 0}${path}`, () => api.listDir(path, hidden), [
@@ -39,11 +43,37 @@ function useFolder(path: string, tab: Tab) {
     [data],
   );
   const sizes = usePackageSizes(packages);
+  const folders = data?.some((e) => e.is_dir && !e.is_package && !e.is_symlink) ?? false;
+  const wanted = folders && (tab.view === "list" || sort === "size");
+  const mapped = useLoad(
+    `${wanted ? 1 : 0}${path}`,
+    () => (wanted ? api.folderSizes(path, newTask("sizes")) : Promise.resolve(NO_SIZES)),
+    ["map-changed", "history-changed"],
+  );
+  const inside = mapped.data?.sizes;
   const entries = useMemo(() => {
-    const all = (data ?? []).map((e) => (e.is_package ? { ...e, size: sizes[e.path] ?? 0 } : e));
+    const sized = (e: Entry) =>
+      e.is_package ? (sizes[e.path] ?? 0) : e.is_dir ? ((!e.is_symlink && inside?.[e.name]) || -1) : e.size;
+    const all = (data ?? []).map((e) => ({ ...e, size: sized(e) }));
     return sortEntries(all, sort, desc, filter);
-  }, [data, sizes, sort, desc, filter]);
-  return { ...loaded, entries };
+  }, [data, sizes, inside, sort, desc, filter]);
+  return { ...loaded, entries, unmapped: mapped.data?.mapped === false };
+}
+
+/** Folder sizes come from the disk map, which has to be made once. */
+function SizesButton() {
+  const busy = useMap((s) => s.busy === "measure");
+  const start = async () => {
+    useApp.getState().toast({ text: "Measuring this Mac. You can go on working; the sizes appear when it is done." });
+    await measure("/");
+    const { error } = useMap.getState();
+    if (error) useApp.getState().fail(error);
+  };
+  return (
+    <button className="textlink" disabled={busy} onClick={() => void start()}>
+      {busy ? "Measuring folder sizes…" : "Show Folder Sizes"}
+    </button>
+  );
 }
 
 type ShowMenu = (x: number, y: number, entries: Entry[]) => void;
@@ -84,12 +114,15 @@ function Folder({ tab, pane, focused, onMenu }: { tab: Tab; pane: number; focuse
         }
       />
       {f.data && !f.entries.length && <Empty title={tab.filter ? "No matching items" : "This folder is empty"} />}
-      <footer className="status" aria-live="polite">
-        {f.data
-          ? chosen.length
-            ? `${chosen.length} of ${count(f.entries.length, "item")} selected`
-            : count(f.entries.length, "item")
-          : "Loading…"}
+      <footer className="status row">
+        <span className="grow" aria-live="polite">
+          {f.data
+            ? chosen.length
+              ? `${chosen.length} of ${count(f.entries.length, "item")} selected`
+              : count(f.entries.length, "item")
+            : "Loading…"}
+        </span>
+        {f.unmapped && !isInside(tab.path, "/Volumes") && <SizesButton />}
       </footer>
     </>
   );
@@ -186,7 +219,7 @@ function TrashBar({ path }: { path: string }) {
   if (all.error) return null;
   return (
     <div className="trashbar">
-      <span className="grow muted">Items stay here until you empty the Trash.</span>
+      <span className="grow muted">Items stay here until you empty the Trash. ⌘⌫ puts chosen ones back.</span>
       <button className="danger" disabled={!n} onClick={() => void emptyTrash()}>
         Empty Trash…
       </button>
@@ -291,7 +324,7 @@ export function PaneView({ pane }: { pane: number }) {
           x={menu.x}
           y={menu.y}
           label="File actions"
-          items={fileMenu(menu.entries, menu.apps, closeMenu)}
+          items={fileMenu(menu.entries, menu.apps, closeMenu, menu)}
           onClose={closeMenu}
         />
       )}

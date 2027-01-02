@@ -129,6 +129,14 @@ fn main() {
             files::terminals,
             files::open_terminal,
             files::compare_folders,
+            files::resolve_alias,
+            files::share,
+            files::air_drop,
+            files::checksums,
+            files::archive_lock,
+            files::pdf_pages,
+            files::templates,
+            files::templates_path,
             ops::op_plan,
             ops::op_execute,
             ops::op_discard,
@@ -180,6 +188,9 @@ fn main() {
             cleanup::map_view,
             cleanup::map_saved,
             cleanup::map_refresh,
+            cleanup::map_growth,
+            cleanup::folder_sizes,
+            cleanup::scan_broken,
             cleanup::last_reminder,
             cleanup::installed_apps,
             cleanup::app_leftovers,
@@ -209,7 +220,11 @@ fn main() {
     match result {
         Ok(app) => app.run(|app, event| match event {
             RunEvent::Opened { urls } => {
-                let paths = urls.iter().filter_map(|u| u.to_file_path().ok()).collect();
+                // Folders arrive with a slash at the end, which would leave their tab without a name.
+                let paths = urls
+                    .iter()
+                    .filter_map(|u| Some(u.to_file_path().ok()?.components().collect()))
+                    .collect();
                 windows::show_paths(app, paths);
             }
             RunEvent::Reopen { .. } => windows::show_main(app, None),

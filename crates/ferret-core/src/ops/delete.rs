@@ -34,10 +34,7 @@ impl Engine {
 
     /// Deletes an item that is directly in the Trash, and nothing anywhere else.
     pub(super) fn delete_from_trash(&self, path: &Path) -> Result<()> {
-        let in_trash = path.parent().is_some_and(|parent| {
-            is_folder(parent) && self.platform.trash_folders().iter().any(|f| f == parent)
-        });
-        if !in_trash || path.file_name().is_none() {
+        if self.trash_of(path).is_none() {
             return Err(CoreError::Protected { path: path.into() });
         }
         delete(path)
@@ -45,7 +42,7 @@ impl Engine {
 }
 
 /// True for a real folder. A link in its place could lead anywhere.
-fn is_folder(path: &Path) -> bool {
+pub(super) fn is_folder(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok_and(|m| m.is_dir())
 }
 

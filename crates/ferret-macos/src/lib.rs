@@ -5,6 +5,7 @@
 #![deny(clippy::undocumented_unsafe_blocks)]
 
 pub mod accessibility;
+pub mod alias;
 mod convert;
 pub mod finder;
 pub mod host;
@@ -16,6 +17,7 @@ pub mod photos;
 pub mod platform;
 pub mod quicklook;
 pub mod servers;
+pub mod share;
 pub mod shortcuts;
 pub mod system;
 pub mod text;

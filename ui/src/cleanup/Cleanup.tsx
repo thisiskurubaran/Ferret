@@ -12,8 +12,10 @@ import {
   Power,
   ShieldCheck,
   Terminal,
+  Unlink,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import type { BrokenLink } from "../bindings/BrokenLink";
 import type { Candidate } from "../bindings/Candidate";
 import type { DuplicateGroup } from "../bindings/DuplicateGroup";
 import type { InstalledApp } from "../bindings/InstalledApp";
@@ -51,6 +53,7 @@ const TABS = [
   "Duplicates",
   "Similar Photos",
   "iCloud",
+  "Broken Links",
   "Apps",
   "Login Items",
   "Malware",
@@ -530,6 +533,48 @@ function ICloud() {
   );
 }
 
+function Broken() {
+  const task = useTask();
+  const { folders, button } = useFolders();
+  const [found, setFound] = useState<BrokenLink[] | null>(null);
+  return (
+    <>
+      <Scan
+        task={task}
+        label="Following links"
+        note="Links and aliases whose original is gone. They take almost no space. Those that lead to a disk that is not connected are left out."
+        intro={
+          !found && {
+            icon: Unlink,
+            title: "Find links that lead nowhere",
+            text: "Lists aliases and links whose original was deleted or moved. Nothing is ticked, since an original may come back.",
+          }
+        }
+        start={() => {
+          setFound(null);
+          void task.run("broken", (id) => api.scanBroken(folders, id)).then((r) => r && setFound(r));
+        }}
+      >
+        <span className="row">In {button}</span>
+      </Scan>
+      {found && (
+        <Results
+          empty="All links and aliases work"
+          items={found.map((b) => ({
+            path: b.path,
+            icon: Unlink,
+            bytes: b.bytes,
+            title: baseName(b.path),
+            detail: `${b.target === null ? "Alias, its original is gone" : `Link to ${b.target}, which is gone`} · ${parentOf(b.path)}`,
+            reason: "It leads nowhere.",
+          }))}
+          removed={(gone) => setFound(without(found, gone))}
+        />
+      )}
+    </>
+  );
+}
+
 function Apps() {
   const apps = useLoad("apps", api.installedApps, ["history-changed"]);
   const [app, setApp] = useState<InstalledApp | null>(null);
@@ -724,6 +769,7 @@ const VIEWS: Record<TabName, () => ReactNode> = {
   Duplicates,
   "Similar Photos": Similar,
   iCloud: ICloud,
+  "Broken Links": Broken,
   Apps,
   "Login Items": LoginItems,
   Malware,

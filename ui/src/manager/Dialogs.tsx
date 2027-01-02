@@ -9,6 +9,7 @@ import { Check, Dialog, Empty, ErrorBox, Rows } from "../shared/ui";
 import { ConvertDialog } from "./Convert";
 import { navigate, open, reveal, useManager } from "./state";
 import { TagDialog } from "./tags";
+import { ToolDialog } from "./Tools";
 
 const EMPTY: RenameSpec = {
   find: "",
@@ -191,7 +192,7 @@ function Trail({ path }: { path: string }) {
 }
 
 export function ManagerDialogs() {
-  const { bulkRename, tagging, trail, goTo, converting } = useManager();
+  const { bulkRename, tagging, trail, goTo, converting, tool } = useManager();
   return (
     <>
       {bulkRename && <BulkRename paths={bulkRename} />}
@@ -199,6 +200,7 @@ export function ManagerDialogs() {
       {trail && <Trail path={trail} />}
       {goTo && <GoTo />}
       {converting && <ConvertDialog entries={converting} />}
+      {tool && <ToolDialog tool={tool} />}
     </>
   );
 }

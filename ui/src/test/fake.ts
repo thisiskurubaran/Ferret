@@ -11,7 +11,7 @@ export const system: SystemState = {
   spotlight_shortcut: true,
   login: "disabled",
   file_viewer: false,
-  version: "0.1.0",
+  version: "0.2.0",
 };
 
 export const settings: Settings = {
@@ -45,6 +45,7 @@ export function entry(name: string, more: Partial<Entry> = {}, dir = "/Users/tes
     is_dir: false,
     is_package: false,
     is_symlink: false,
+    is_alias: false,
     hidden: name.startsWith("."),
     in_cloud_only: false,
     size: 1200,
@@ -121,6 +122,8 @@ export function fake(handlers: Record<string, Handler> = {}, label = "main"): Ca
     file_info: (a) => ({
       entry: folder.find((e) => e.path === a["path"]) ?? entry("test", { is_dir: true, path: "/Users/test" }),
       permissions: "rw-r--r--",
+      mode: 0o644,
+      owned: true,
       uid: 501,
       gid: 20,
       accessed: 1_760_000_000,
@@ -159,6 +162,9 @@ export function fake(handlers: Record<string, Handler> = {}, label = "main"): Ca
       notes: [],
     }),
     clamav_path: () => null,
+    folder_sizes: () => ({ sizes: {}, mapped: true }),
+    archive_lock: () => "none",
+    pdf_pages: () => 7,
     launcher_query: () => [],
     monitor_read: () => ({
       cpu: 23,
@@ -180,7 +186,7 @@ export function fake(handlers: Record<string, Handler> = {}, label = "main"): Ca
     }),
   };
   const lists =
-    /^(saved_searches|op_history|op_steps|search_files|trail|organize_|clips|snippets|shelf|plugins|installed_apps|login_items|apps_for|scan_|app_left|choose_|clipboard_files|servers|terminals|preview_rename)/;
+    /^(saved_searches|op_history|op_steps|search_files|trail|organize_|clips|snippets|shelf|plugins|installed_apps|login_items|apps_for|scan_|app_left|choose_|clipboard_files|servers|terminals|templates$|preview_rename)/;
   mockWindows(label);
   mockIPC(
     (cmd, args) => {

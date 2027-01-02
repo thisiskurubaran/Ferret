@@ -6,6 +6,7 @@ import { api } from "../shared/ipc";
 import { CloseButton, ErrorBox } from "../shared/ui";
 import { useState } from "react";
 import type { TreeSize } from "../bindings/TreeSize";
+import { Permissions } from "./Permissions";
 import { useManager } from "./state";
 import { TagDots } from "./tags";
 
@@ -33,7 +34,7 @@ function Details({ info }: { info: FileInfo }) {
     ["Created", date(e.created)],
     ["Modified", date(e.modified)],
     ["Last opened", date(info.accessed)],
-    ["Permissions", `${info.permissions}${info.writable ? "" : " (you cannot change it)"}`],
+    ["Permissions", <Permissions key={e.path} info={info} />],
     ...(info.link_target ? [["Points to", info.link_target] as [string, string]] : []),
     ...(info.where_from.length ? [["Downloaded from", info.where_from.join("\n")] as [string, string]] : []),
   ];

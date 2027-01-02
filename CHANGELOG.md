@@ -2,6 +2,25 @@
 
 What changed in each version of Ferret. Version numbers follow [Semantic Versioning](https://semver.org).
 
+## 0.2.0 - 2027-01-02
+
+Eleven new features, nine for files and two for cleaning up. Apple has checked and notarized this build, so macOS no longer blocks the first start. The license is GPL-3.0 from this version on.
+
+### Files
+- Put items back from the Trash to where they were, also items that Finder put there
+- See the size of folders in lists. The sizes come from the disk map
+- Share files, or send them with AirDrop
+- Make an alias, and find the original of one
+- Change who can read and change a file, with undo
+- Show the SHA-256 and SHA-512 checksums of a file, and compare them with the one from a website
+- Make a new file from a template. Any file in the templates folder can be one
+- Make and open ZIP files with a password. File names inside them stay readable
+- Split a PDF, take pages out of it or turn them. The original stays as it is
+
+### Cleanup
+- See which folders grew since an earlier disk map
+- Find aliases and links whose original is gone
+
 ## 0.1.0 - 2026-12-29
 
 Initial release. The download on the GitHub releases page is for Macs with Apple silicon and macOS 14 or later. Apple has not notarized this build yet, so macOS asks before the first start. You can also build it from the source code.

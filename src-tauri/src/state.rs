@@ -24,7 +24,7 @@ use parking_lot::Mutex;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::AtomicI32;
+use std::sync::atomic::{AtomicBool, AtomicI32};
 use std::sync::mpsc::{RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
@@ -44,6 +44,10 @@ pub struct AppState {
     pub sizes: Mutex<HashMap<PathBuf, (i64, Instant, u64)>>,
     /// The latest disk map, so that opening its folders needs no new scan.
     pub map: Mutex<Option<DiskMap>>,
+    /// Ferret changed files since the map was brought up to date.
+    pub map_stale: AtomicBool,
+    /// When the map was last brought up to date in the background. Held while that runs.
+    pub map_refreshed: Mutex<Option<Instant>>,
     pub schedule: Schedule,
     pub apps: Mutex<(Option<Instant>, Vec<ferret_macos::workspace::AppRef>)>,
     /// App that was in front before the launcher.
@@ -111,6 +115,8 @@ impl AppState {
             folders: Mutex::default(),
             sizes: Mutex::default(),
             map: Mutex::default(),
+            map_stale: AtomicBool::new(false),
+            map_refreshed: Mutex::default(),
             schedule: Schedule::default(),
             apps: Mutex::default(),
             previous_app: AtomicI32::new(0),

@@ -1,7 +1,7 @@
 //! The disk map and similar photos, on temporary folders.
 #![allow(missing_docs, clippy::unwrap_used)]
 
-use ferret_clean::scanners::{DiskMap, Look, similar_photos};
+use ferret_clean::scanners::{DiskMap, Look, broken_links, similar_photos, small_folders};
 use ferret_core::platform::{Change, Host, Moment, PlainHost};
 use ferret_core::task::Ctl;
 use std::fs;
@@ -243,4 +243,103 @@ fn a_map_is_there_after_a_restart() {
         fs::write(&file, broken).unwrap();
         assert!(DiskMap::load(&file).is_none());
     }
+}
+
+#[test]
+fn folder_sizes_come_from_the_map_and_small_ones_are_counted() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    write(&root, "big/a", 3 * MB);
+    write(&root, "small/b", 5000);
+    write(&root, "file", 2 * MB);
+    fs::create_dir(root.join("empty")).unwrap();
+    let map = DiskMap::new(&root, &PlainHost, &Ctl::default()).unwrap();
+    let known = map.sizes(&root).unwrap();
+    assert_eq!(known.len(), 1);
+    assert!(known["big"] >= 3 * MB as u64);
+    let rest = small_folders(&root, &known, &Ctl::default())
+        .unwrap()
+        .unwrap();
+    assert_eq!(rest.len(), 2, "{rest:?}");
+    assert!((5000..100_000).contains(&rest["small"]), "{rest:?}");
+    assert!(map.sizes(Path::new("/nowhere")).is_none());
+    assert!(map.covers(&root.join("small")) && !map.covers(Path::new("/nowhere")));
+    assert!(map.sizes(&root.join("small")).is_none());
+}
+
+#[test]
+fn growth_names_the_folders_that_explain_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap().join("disk");
+    let notes = dir.path().join("notes");
+    write(&root, "home/films/old", 30 * MB);
+    write(&root, "home/music/old", 2 * MB);
+    let ctl = Ctl::default();
+    let first = DiskMap::new(&root, &PlainHost, &ctl).unwrap();
+    assert_eq!(first.growth(&notes, None).since, None, "nothing noted yet");
+    first.note(&notes).unwrap();
+    first.note(&notes).unwrap();
+    assert_eq!(fs::read_dir(&notes).unwrap().count(), 1, "once a day");
+    // Pretend that the note is a week old.
+    let note = fs::read_dir(&notes)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let week = first.updated() - 7 * 86400;
+    let name = note.file_name().unwrap().to_str().unwrap();
+    let old = notes.join(name.replace(&first.updated().to_string(), &week.to_string()));
+    let text = fs::read_to_string(&note).unwrap();
+    fs::write(
+        &old,
+        text.replace(&first.updated().to_string(), &week.to_string()),
+    )
+    .unwrap();
+    fs::remove_file(&note).unwrap();
+
+    write(&root, "home/films/new", 40 * MB);
+    write(&root, "home/cache/x", 25 * MB);
+    write(&root, "home/music/new", MB);
+    let map = DiskMap::new(&root, &PlainHost, &ctl).unwrap();
+    let g = map.growth(&notes, None);
+    assert_eq!((g.since, g.times.as_slice()), (Some(week), &[week][..]));
+    let found: Vec<_> = g.folders.iter().map(|f| f.path.clone()).collect();
+    assert_eq!(found, [root.join("home/films"), root.join("home/cache")]);
+    assert_eq!(g.folders[1].before, 0, "it was not there");
+    assert!(g.now - g.before > 65 * MB as u64 && !g.read_less);
+
+    fs::write(&old, "junk").unwrap();
+    assert_eq!(
+        map.growth(&notes, None).since,
+        None,
+        "a damaged note is no answer"
+    );
+}
+
+#[test]
+fn only_links_that_lead_nowhere_are_broken() {
+    use std::os::unix::fs::symlink;
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let a = write(&root, "a.txt", 10);
+    write(&root, "sub/b.txt", 10);
+    let at = |n: &str| root.join(n);
+    symlink(&a, at("good")).unwrap();
+    symlink("sub", at("good folder")).unwrap();
+    symlink("gone.txt", at("sub/bad")).unwrap();
+    symlink("/nowhere/at/all", at("bad too")).unwrap();
+    symlink("/Volumes/Not Connected/x", at("other disk")).unwrap();
+    // The flag Finder sets on alias files.
+    let mut info = [0_u8; 32];
+    info[8] = 0x80;
+    for n in ["alias", "alias gone"] {
+        xattr::set(write(&root, n, 9), "com.apple.FinderInfo", &info).unwrap();
+    }
+    let gone = |p: &Path| p.ends_with("alias gone");
+    let found = broken_links(std::slice::from_ref(&root), gone, &Ctl::default()).unwrap();
+    let paths: Vec<_> = found.iter().map(|b| b.path.clone()).collect();
+    assert_eq!(paths, [at("alias gone"), at("bad too"), at("sub/bad")]);
+    assert_eq!(found[2].target.as_deref(), Some(Path::new("gone.txt")));
+    assert_eq!(found[0].target, None);
 }

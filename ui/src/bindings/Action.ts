@@ -3,4 +3,4 @@
 /**
  * What a journal step did.
  */
-export type Action = "copy" | "move" | "create_folder" | "compress" | "extract" | "trash" | "set_tags" | "convert" | "evict" | "delete";
+export type Action = "copy" | "move" | "create_folder" | "compress" | "extract" | "trash" | "set_tags" | "convert" | "evict" | "delete" | "make_alias" | "create_file" | "set_access";

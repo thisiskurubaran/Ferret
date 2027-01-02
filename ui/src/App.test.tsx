@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
 import { App } from "./App";
 import { Launcher } from "./launcher/Launcher";
+import { compareSums } from "./manager/Tools";
 import { PlanDialog } from "./shared/PlanDialog";
 import { entry, fake, plan, settings, system } from "./test/fake";
 
@@ -691,4 +692,266 @@ it("says when a saved disk map cannot be brought up to date", async () => {
   await openDiskMap(user);
   await screen.findByText(/cannot say what changed/);
   expect(screen.getByRole("button", { name: /^Films, 8.0 GB/ })).toBeTruthy();
+});
+
+const request = (calls: { cmd: string; args: Record<string, unknown> }[]) =>
+  calls.filter((c) => c.cmd === "op_plan").at(-1)?.args["request"];
+const menuOf = async (name: RegExp) => {
+  fireEvent.contextMenu(await screen.findByRole("option", { name }));
+  return screen.findByRole("menu");
+};
+const openTrash = async (user: ReturnType<typeof userEvent.setup>) => {
+  render(<App />);
+  await user.click(await screen.findByRole("button", { name: "Trash" }));
+  await screen.findByRole("option", { name: /inside.txt/ });
+};
+
+it("puts items back from the Trash with the menu and the usual shortcut", async () => {
+  const user = userEvent.setup();
+  const calls = fake();
+  await openTrash(user);
+  const wanted = { type: "put_back", paths: ["/Users/test/.Trash/inside.txt"] };
+  await user.click(within(await menuOf(/inside/)).getByRole("menuitem", { name: /Put Back/ }));
+  await waitFor(() => expect(request(calls)).toEqual(wanted));
+  await waitFor(() => expect(names(calls)).toContain("op_execute"));
+  fireEvent.keyDown(screen.getByRole("listbox"), { key: "Backspace", metaKey: true });
+  await waitFor(() => expect(names(calls).filter((c) => c === "op_execute")).toHaveLength(2));
+  expect(request(calls)).toEqual(wanted);
+});
+
+it("shows and sorts by the size of folders, and offers a map where none is known", async () => {
+  const user = userEvent.setup();
+  let mapped = false;
+  const calls = fake({
+    folder_sizes: () => (mapped ? { sizes: { Archive: 5e9, Documents: 7e6 }, mapped } : { sizes: {}, mapped }),
+    map_disk: () => ((mapped = true), null),
+  });
+  render(<App />);
+  const archive = await screen.findByRole("option", { name: /Archive/ });
+  expect(archive.textContent).toContain("–");
+  await user.click(await screen.findByRole("button", { name: "Show Folder Sizes" }));
+  await waitFor(() => expect(calls.find((c) => c.cmd === "map_disk")?.args["root"]).toBe("/"));
+  await act(() => emit("map-changed", null));
+  await waitFor(() => expect(screen.getByRole("option", { name: /Archive/ }).textContent).toContain("5.0 GB"));
+  expect(screen.queryByRole("button", { name: "Show Folder Sizes" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Sort by Size" }));
+  expect(options().slice(0, 2)).toEqual(["Archive, Folder", "Documents, Folder"]);
+});
+
+it("shares only through the menus of macOS", async () => {
+  const user = userEvent.setup();
+  const calls = fake();
+  render(<App />);
+  await user.click(within(await menuOf(/lease/)).getByRole("menuitem", { name: "Share…" }));
+  await user.click(within(await menuOf(/lease/)).getByRole("menuitem", { name: "AirDrop…" }));
+  const paths = ["/Users/test/lease.pdf"];
+  expect(calls.find((c) => c.cmd === "share")?.args).toEqual({ paths, x: 0, y: 0 });
+  expect(calls.find((c) => c.cmd === "air_drop")?.args).toEqual({ paths });
+});
+
+it("makes aliases and opens what they lead to", async () => {
+  const user = userEvent.setup();
+  const calls = fake({
+    list_dir: (a) =>
+      a["path"] === "/Users/test" ? [entry("Work alias", { is_alias: true })] : [entry("plan.txt", {}, "/far/Work")],
+    resolve_alias: () => entry("Work", { is_dir: true }, "/far"),
+  });
+  render(<App />);
+  await user.click(within(await menuOf(/Work alias, Alias/)).getByRole("menuitem", { name: /Make Alias/ }));
+  await waitFor(() => expect(request(calls)).toEqual({ type: "make_alias", paths: ["/Users/test/Work alias"] }));
+  await user.dblClick(screen.getByRole("option", { name: /Work alias/ }));
+  await screen.findByRole("option", { name: /plan.txt/ });
+  expect(names(calls)).not.toContain("open_paths");
+});
+
+it("changes permissions, with a preview for everything inside", async () => {
+  const user = userEvent.setup();
+  const calls = fake({
+    op_plan: () => plan(["/Users/test/Documents"], { title: "Change permissions" }),
+  });
+  render(<App />);
+  await user.click(await screen.findByRole("option", { name: /lease/ }));
+  fireEvent.keyDown(screen.getByRole("listbox"), { key: "i", metaKey: true });
+  await user.click(await screen.findByRole("button", { name: "Edit permissions" }));
+  await user.click(screen.getByRole("checkbox", { name: "Everyone else: read" }));
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  const access = {
+    owner: { read: true, write: true },
+    group: { read: true, write: false },
+    others: { read: false, write: false },
+    run: null,
+  };
+  await waitFor(() =>
+    expect(request(calls)).toEqual({ type: "set_access", paths: ["/Users/test/lease.pdf"], access, inside: false }),
+  );
+  await waitFor(() => expect(names(calls)).toContain("op_execute"));
+  await user.click(screen.getByRole("option", { name: /Documents/ }));
+  await user.click(await screen.findByRole("button", { name: "Edit permissions" }));
+  await user.click(screen.getByRole("checkbox", { name: "Also for everything inside" }));
+  await user.click(screen.getByRole("button", { name: "Review…" }));
+  await screen.findByRole("dialog");
+  expect(names(calls).filter((c) => c === "op_execute")).toHaveLength(1);
+});
+
+it("compares checksums with pasted text", async () => {
+  const user = userEvent.setup();
+  const sums = { sha256: "ab12".repeat(16), sha512: "cd34".repeat(32) };
+  fake({ checksums: () => sums });
+  render(<App />);
+  await user.click(within(await menuOf(/lease/)).getByRole("menuitem", { name: "Checksums…" }));
+  const field = await screen.findByRole("textbox", { name: /Compare/ });
+  await user.click(field);
+  await user.paste(`${sums.sha256.toUpperCase()}  lease.pdf`);
+  await screen.findByText("The SHA-256 checksum is the same.");
+  expect(compareSums(sums.sha512, sums)?.same).toBe(true);
+  expect(compareSums("ab13".repeat(16), sums)?.text).toMatch("different");
+  expect(compareSums("ab12".repeat(8), sums)?.text).toMatch("another kind");
+  expect(compareSums("ab12", sums)?.same).toBe(false);
+  expect(compareSums(" ", sums)).toBeNull();
+});
+
+it("creates files from nothing or from a template", async () => {
+  const user = userEvent.setup();
+  const calls = fake({ templates: () => [{ name: "Letter.docx", path: "/data/Templates/Letter.docx" }] });
+  render(<App />);
+  await screen.findByRole("option", { name: /lease/ });
+  const start = async () => {
+    fireEvent.keyDown(screen.getByRole("listbox"), { key: "ñ", code: "KeyN", altKey: true, metaKey: true });
+    return within(await screen.findByRole("dialog"));
+  };
+  let dialog = await start();
+  await user.clear(dialog.getByRole("textbox", { name: "Name" }));
+  await user.type(dialog.getByRole("textbox", { name: "Name" }), "todo");
+  await user.click(dialog.getByRole("button", { name: "Create" }));
+  await waitFor(() =>
+    expect(request(calls)).toEqual({ type: "new_file", parent: "/Users/test", name: "todo.txt", template: null }),
+  );
+  dialog = await start();
+  await dialog.findByRole("option", { name: "Letter.docx" });
+  await user.selectOptions(dialog.getByRole("combobox"), "Letter.docx");
+  await user.click(dialog.getByRole("button", { name: "Create" }));
+  await waitFor(() =>
+    expect(request(calls)).toMatchObject({ name: "Letter.docx", template: "/data/Templates/Letter.docx" }),
+  );
+});
+
+it("asks for passwords of archives and checks them", async () => {
+  const user = userEvent.setup();
+  const calls = fake({
+    list_dir: () => [entry("secret.zip", { kind: "archive" })],
+    archive_lock: (a) => (a["password"] === null ? "needed" : a["password"] === "right" ? "open" : "wrong"),
+  });
+  render(<App />);
+  await user.click(within(await menuOf(/secret/)).getByRole("menuitem", { name: "Extract" }));
+  let dialog = within(await screen.findByRole("dialog"));
+  const field = dialog.getByLabelText("Password");
+  expect(field.getAttribute("type")).toBe("password");
+  await user.type(field, "nope{Enter}");
+  expect((await dialog.findByRole("alert")).textContent).toContain("not the password");
+  expect(names(calls)).not.toContain("op_plan");
+  await user.clear(field);
+  await user.type(field, "right{Enter}");
+  await waitFor(() => expect(request(calls)).toMatchObject({ type: "extract", password: "right" }));
+
+  await user.click(within(await menuOf(/secret/)).getByRole("menuitem", { name: /with Password/ }));
+  dialog = within(await screen.findByRole("dialog"));
+  await user.type(dialog.getByLabelText("Password"), "one");
+  await user.type(dialog.getByLabelText("Password again"), "two");
+  expect(dialog.getByRole("button", { name: "Compress" })).toHaveProperty("disabled", true);
+  await user.clear(dialog.getByLabelText("Password again"));
+  await user.type(dialog.getByLabelText("Password again"), "one");
+  await user.click(dialog.getByRole("button", { name: "Compress" }));
+  await waitFor(() => expect(request(calls)).toMatchObject({ type: "compress", password: "one" }));
+});
+
+it("splits and turns PDFs, and checks the pages", async () => {
+  const user = userEvent.setup();
+  const calls = fake({ op_plan: () => plan(["/Users/test/lease.pdf"], { title: "Split into 3 PDFs" }) });
+  render(<App />);
+  const start = async (kind: string) => {
+    await user.click(within(await menuOf(/lease/)).getByRole("menuitem", { name: "Convert…" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await user.selectOptions(dialog.getByRole("combobox", { name: "Make" }), kind);
+    return dialog;
+  };
+  let dialog = await start("rotate_pdf");
+  await dialog.findByText(/has 7 pages/);
+  await user.click(dialog.getByRole("checkbox", { name: "Only some pages" }));
+  const to = dialog.getByRole("spinbutton", { name: "To page" });
+  fireEvent.change(to, { target: { value: "8" } });
+  expect(dialog.getByRole("button", { name: "Convert" })).toHaveProperty("disabled", true);
+  fireEvent.change(to, { target: { value: "2" } });
+  await user.click(dialog.getByRole("button", { name: "Convert" }));
+  await waitFor(() =>
+    expect(request(calls)).toMatchObject({ to: { type: "rotate_pdf", degrees: 90, pages: { from: 1, to: 2 } } }),
+  );
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  dialog = await start("split_pdf");
+  fireEvent.change(dialog.getByRole("spinbutton"), { target: { value: "3" } });
+  await dialog.findByText(/You get 3 files/);
+  await user.click(dialog.getByRole("button", { name: "Convert" }));
+  expect((await screen.findByRole("dialog")).textContent).toContain("Split into 3 PDFs");
+  expect(request(calls)).toMatchObject({ to: { type: "split_pdf", every: 3 } });
+});
+
+const cleanup = async (user: ReturnType<typeof userEvent.setup>, tab: string) => {
+  render(<App />);
+  await user.click(await screen.findByRole("button", { name: /Cleanup/ }));
+  await user.click(screen.getByRole("tab", { name: tab }));
+};
+const wholeMap = {
+  root: "/",
+  path: "/",
+  bytes: 5e9,
+  files: 10,
+  items: [],
+  small_bytes: 0,
+  small_files: 0,
+  unreadable: 0,
+  updated: 1_760_600_000,
+};
+
+it("shows what grew, and says when there is nothing to compare with", async () => {
+  const user = userEvent.setup();
+  let since: number | null = null;
+  const calls = fake({
+    map_saved: () => wholeMap,
+    map_view: () => wholeMap,
+    map_growth: (a) => ({
+      root: "/",
+      times: since ? [1_760_500_000, since] : [],
+      since: a["since"] ?? since,
+      before: 4e9,
+      now: 5e9,
+      folders: since ? [{ path: "/Users/test/Movies", before: 0, now: 1e9 }] : [],
+      read_less: false,
+    }),
+  });
+  await cleanup(user, "Disk Map");
+  await user.click(await screen.findByRole("tab", { name: "What Grew" }));
+  await screen.findByText("Nothing to compare with yet");
+  since = 1_760_000_000;
+  await act(() => emit("map-changed", null));
+  const row = within(await screen.findByRole("list", { name: "Folders that grew" })).getByRole("listitem");
+  expect(row.textContent).toContain("Movies");
+  expect(row.textContent).toContain("+1.0 GB");
+  await user.selectOptions(screen.getByRole("combobox", { name: /Since/ }), "1760500000");
+  await waitFor(() => expect(calls.at(-1)?.args).toEqual({ since: 1_760_500_000 }));
+  await user.click(screen.getByRole("button", { name: "Look inside Movies" }));
+  await waitFor(() => expect(calls.at(-1)).toEqual({ cmd: "map_view", args: { path: "/Users/test/Movies" } }));
+});
+
+it("lists broken links without ticking any", async () => {
+  const user = userEvent.setup();
+  fake({
+    scan_broken: () => [
+      { path: "/Users/test/a alias", target: null, bytes: 900, modified: 1 },
+      { path: "/Users/test/b", target: "../gone", bytes: 7, modified: 1 },
+    ],
+  });
+  await cleanup(user, "Broken Links");
+  await user.click(screen.getByRole("button", { name: "Scan" }));
+  await screen.findByText(/Link to ..\/gone, which is gone/);
+  for (const box of screen.getAllByRole("checkbox")) expect(box).toHaveProperty("checked", false);
+  expect(screen.getByRole("button", { name: "Move to Trash…" })).toHaveProperty("disabled", true);
 });

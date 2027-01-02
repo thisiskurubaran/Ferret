@@ -4,10 +4,10 @@ members = ["crates/*", "src-tauri", "tests"]
 exclude = ["plugins/example"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "GPL-3.0-only"
-authors = ["Kurubaran Anadhan"]
+authors = ["Kurubaran Anandhan"]
 repository = "https://github.com/thisiskurubaran/Ferret"
 rust-version = "1.99"
 

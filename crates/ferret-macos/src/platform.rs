@@ -116,6 +116,14 @@ impl Platform for MacPlatform {
         crate::convert::convert(sources, to, out, ctl)
     }
 
+    fn pdf_pages(&self, path: &Path) -> Result<u32> {
+        crate::convert::pages(path)
+    }
+
+    fn make_alias(&self, original: &Path, out: &Path) -> Result<()> {
+        Ok(crate::alias::make(original, out)?)
+    }
+
     fn copy_metadata(&self, src: &Path, dst: &Path) -> Result<()> {
         let (from, to) = (c_path(src)?, c_path(dst)?);
         // SAFETY: both pointers are valid NUL-terminated strings that outlive the call,

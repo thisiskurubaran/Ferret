@@ -1,6 +1,6 @@
 # License of the website
 
-Copyright © 2026 Kurubaran Anadhan and contributors.
+Copyright © 2026 Kurubaran Anandhan and contributors.
 
 The website in this folder is free software under the [GNU General Public License](../LICENSE), version 3 only, with the additional permission below. It comes without any warranty.
 

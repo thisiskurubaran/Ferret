@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 pub mod calc;
+pub mod checksum;
 pub mod compare;
 pub mod error;
 pub mod files;

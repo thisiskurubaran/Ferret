@@ -53,7 +53,7 @@ export const KINDS: Record<FileKind, string> = {
 };
 
 export function kindOf(e: Entry): string {
-  if (e.is_symlink) return "Alias";
+  if (e.is_symlink || e.is_alias) return "Alias";
   const ext = extension(e.name);
   return e.kind === "other" && ext ? `${ext.toUpperCase()} file` : KINDS[e.kind];
 }

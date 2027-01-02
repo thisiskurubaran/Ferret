@@ -31,6 +31,10 @@ is_package: boolean,
  */
 is_symlink: boolean, 
 /**
+ * True for aliases made by Finder or Ferret.
+ */
+is_alias: boolean, 
+/**
  * True when hidden by a leading dot or by its flag.
  */
 hidden: boolean, 

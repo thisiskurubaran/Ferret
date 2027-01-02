@@ -26,6 +26,15 @@ export interface Pane {
   active: number;
 }
 
+/** A small dialog for one task. */
+export type Tool =
+  | { type: "new_file"; parent: string }
+  | { type: "checksum"; path: string }
+  /** Compress with a password. */
+  | { type: "lock"; paths: string[] }
+  /** Extract with a password. */
+  | { type: "unlock"; path: string };
+
 interface ManagerStore {
   panes: Pane[];
   pane: number;
@@ -36,6 +45,7 @@ interface ManagerStore {
   trail: string | null;
   goTo: boolean;
   converting: Entry[] | null;
+  tool: Tool | null;
   connecting: boolean;
   /** Shows the differences between both panes instead of the panes. */
   comparing: boolean;
@@ -76,6 +86,7 @@ export const useManager = create<ManagerStore>(() => ({
   trail: null,
   goTo: false,
   converting: null,
+  tool: null,
   connecting: false,
   comparing: false,
   cut: [],
@@ -225,8 +236,14 @@ export function reveal(paths: string[]) {
   navigate(parentOf(first), { select: paths });
 }
 
-/** Opens folders here and everything else in its app. */
-export async function open(entries: Pick<Entry, "path" | "is_dir" | "is_package">[], pane = get().pane) {
+type Openable = Pick<Entry, "path" | "is_dir" | "is_package"> & { is_alias?: boolean };
+
+/** Opens folders here and everything else in its app. An alias opens its original. */
+export async function open(chosen: Openable[], pane = get().pane) {
+  const follow = async (e: Openable) => (e.is_alias ? attempt(api.resolveAlias(e.path)) : e);
+  const entries = chosen.some((e) => e.is_alias)
+    ? (await Promise.all(chosen.map(follow))).filter((e) => e !== undefined)
+    : chosen;
   const folders = entries.filter((e) => e.is_dir && !e.is_package);
   const files = entries.filter((e) => !e.is_dir || e.is_package);
   if (folders.length === 1 && !files.length && folders[0]) navigate(folders[0].path, { pane });
@@ -236,6 +253,25 @@ export async function open(entries: Pick<Entry, "path" | "is_dir" | "is_package"
 
 export async function trash(paths: string[]) {
   if (paths.length) await change({ type: "trash", paths, reasons: {} });
+}
+
+/** Moves items from the Trash to where they were before. */
+export async function putBack(paths: string[]) {
+  if (paths.length) await change({ type: "put_back", paths });
+}
+
+export async function makeAlias(paths: string[]) {
+  if (!paths.length) return;
+  const pane = get().pane;
+  const o = await change({ type: "make_alias", paths });
+  if (o?.created.length) patchTab(pane, { selected: o.created, cursor: o.created[0] ?? null });
+}
+
+/** Extracts an archive next to it, and asks for its password first if it has one. */
+export async function extract(path: string) {
+  const lock = await attempt(api.archiveLock(path, null));
+  if (lock === "needed") set({ tool: { type: "unlock", path } });
+  else if (lock) await change({ type: "extract", archive: path, dest_dir: parentOf(path) });
 }
 
 /** Deletes everything in the Trash for good, after the preview. */

@@ -1,15 +1,19 @@
 //! Finding junk, large and old files, duplicates and similar photos, and what fills the disk.
 
+mod broken;
 mod duplicates;
+mod growth;
 mod junk;
 mod large;
 mod map;
 mod similar;
 
+pub use broken::{BrokenLink, broken_links};
 pub use duplicates::{DuplicateFile, DuplicateGroup, duplicates};
+pub use growth::{Grown, Growth};
 pub use junk::{Candidate, junk};
 pub use large::{LargeFile, large_and_old};
-pub use map::{DiskMap, MapItem, MapView};
+pub use map::{DiskMap, MapItem, MapView, small_folders};
 pub use similar::{Look, SimilarGroup, SimilarPhoto, similar_photos};
 
 use ferret_core::files;
@@ -21,6 +25,16 @@ use std::sync::mpsc::sync_channel;
 /// packages, links and other volumes are left out.
 fn personal_files(
     roots: &[PathBuf],
+    ctl: &Ctl,
+    each: impl FnMut(PathBuf, std::fs::Metadata),
+) -> crate::Result<()> {
+    personal_items(roots, |t| t.is_file(), ctl, each)
+}
+
+/// Like [`personal_files`], for the types of items that `wanted` chooses.
+fn personal_items(
+    roots: &[PathBuf],
+    wanted: impl Fn(std::fs::FileType) -> bool + Sync,
     ctl: &Ctl,
     mut each: impl FnMut(PathBuf, std::fs::Metadata),
 ) -> crate::Result<()> {
@@ -36,16 +50,18 @@ fn personal_files(
             .build_parallel();
         let (tx, rx) = sync_channel::<(PathBuf, std::fs::Metadata)>(8192);
         std::thread::scope(|threads| {
+            let wanted = &wanted;
             threads.spawn(move || {
                 walker.run(|| {
                     let tx = tx.clone();
+                    let wanted = &wanted;
                     Box::new(move |entry| {
                         if ctl.is_cancelled() {
                             return ignore::WalkState::Quit;
                         }
                         if let Ok(entry) = entry
                             && let Ok(meta) = std::fs::symlink_metadata(entry.path())
-                            && meta.is_file()
+                            && wanted(meta.file_type())
                             && !files::is_dataless(&meta)
                             && tx.send((entry.into_path(), meta)).is_err()
                         {
