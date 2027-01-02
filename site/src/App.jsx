@@ -8,9 +8,10 @@ import { Install } from "./Install.jsx";
 import { New } from "./New.jsx";
 import { VERSION } from "./releases.js";
 import { Safety } from "./Safety.jsx";
-import { asset, DMG, doc, Edge, REPO, Rights, Way } from "./shared.jsx";
+import { asset, CHANNEL, DMG, doc, Edge, REPO, Rights, Way } from "./shared.jsx";
 import { Header } from "./Tools.jsx";
 import { Trail } from "./Trail.jsx";
+import { Watch } from "./Watch.jsx";
 
 export function App() {
   return (
@@ -31,6 +32,7 @@ export function App() {
         <Clean />
         <Screens />
         <New />
+        <Watch />
         <Safety />
         <Compare />
         <Price />
@@ -44,7 +46,7 @@ export function App() {
           <h2>That’s the whole Mac</h2>
           <p className="big">Download Ferret {VERSION}, or come and help with the next version.</p>
           <p><a className="lump" href={DMG}>Download for Mac</a></p>
-          <nav aria-label="Project"><a href="#install">How to install</a><a href={asset("changelog/")}>Changelog</a><a href={doc("docs/ARCHITECTURE.md")}>Architecture</a><a href={doc("docs/STATUS.md")}>Status</a><a href={doc("CONTRIBUTING.md")}>Contributing</a><a href={doc("SUPPORT.md")}>Get help</a><a href={`${REPO}/issues`}>Report a problem</a><a href={doc("SECURITY.md")}>Security</a><a href={doc("LICENSE")}>License</a><a href={asset("terms/")}>Terms</a><a href={asset("privacy/")}>Privacy</a></nav>
+          <nav aria-label="Project"><a href="#install">How to install</a><a href={asset("changelog/")}>Changelog</a><a href={doc("docs/ARCHITECTURE.md")}>Architecture</a><a href={doc("docs/STATUS.md")}>Status</a><a href={doc("CONTRIBUTING.md")}>Contributing</a><a href={CHANNEL}>YouTube</a><a href={doc("SUPPORT.md")}>Get help</a><a href={`${REPO}/issues`}>Report a problem</a><a href={doc("SECURITY.md")}>Security</a><a href={doc("LICENSE")}>License</a><a href={asset("terms/")}>Terms</a><a href={asset("privacy/")}>Privacy</a></nav>
           <Rights />
           <p className="note">Finder, Spotlight and macOS are trademarks of Apple Inc. Ferret isn’t affiliated with Apple.</p>
         </div>
